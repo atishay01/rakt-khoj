@@ -9,6 +9,7 @@ export const english = {
   downloaded: "{size} MB downloaded",
   continue: "Continue to search",
   title: "Find blood stock",
+  betaNote: "This language is in beta and its wording has not been reviewed by native speakers. Confirm important details with the blood centre.",
   intro: "Say what your hospital requested, then check reported stock at blood centres in India.",
   live: "Live search",
   demo: "Try a demo",
