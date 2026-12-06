@@ -7,9 +7,9 @@ const neutral = /^(?:prbc|rbc|ffp|sdp|ab|oh|[abo])(?:\s*(?:positive|negative|[-+
 
 export function normalizeDictationPlaces(text) {
   return text
-    .replace(/சண்டிகார்|சண்டிகர்|சண்டிகட்|చండీగఢ్|చండీగఢ్‌|ಚಂಡೀಗಢ|ചണ്ഡീഗഢ്|চণ্ডীগড়|ચંડીગઢ|ਚੰਡੀਗੜ੍ਹ|ଚଣ୍ଡିଗଡ଼|चंडीगढ़|चंदीगड/gu, ' Chandigarh ')
-    .replace(/புது தில்லி|புது டெல்லி|नई दिल्ली|नवी दिल्ली/gu, ' New Delhi ')
-    .replace(/டெல்லி|தில்லி|దిల్లీ|ದೆಹಲಿ|ഡൽഹി|দিল্লি|દિલ્હી|ਦਿੱਲੀ|ଦିଲ୍ଲୀ|दिल्ली/gu, ' Delhi ');
+    .replace(/சண்டிகார்|சண்டிகர்|சண்டிகட்|చండీగఢ్|చండీగఢ్‌|ಚಂಡೀಗಢ|ചണ്ഡീഗഢ്|চণ্ডীগড়|ચંડીગઢ|ਚੰਡੀਗੜ੍ਹ|ଚଣ୍ଡିଗଡ଼|चंडीगढ़|चंदीगड|چندی گڑھ|چنڈی گڑھ/gu, ' Chandigarh ')
+    .replace(/புது தில்லி|புது டெல்லி|नई दिल्ली|नवी दिल्ली|نئی دہلی/gu, ' New Delhi ')
+    .replace(/டெல்லி|தில்லி|దిల్లీ|ದೆಹಲಿ|ഡൽഹി|দিল্লি|દિલ્હી|ਦਿੱਲੀ|ଦିଲ୍ଲୀ|দিল্লী|دہلی|دلی|दिल्ली/gu, ' Delhi ');
 }
 
 export function replyLanguage(text, detected, previous) {

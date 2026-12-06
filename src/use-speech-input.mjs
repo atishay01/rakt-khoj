@@ -59,7 +59,9 @@ export function useSpeechInput({ language, onInterim, onFinal }) {
   const start = useCallback(() => {
     if (!Recognition || session.current) return;
     setProblem(null);
-    begin(recognitionLocales(language), 0);
+    const candidates = recognitionLocales(language);
+    if (!candidates.length) { setProblem('micLanguage'); return; }
+    begin(candidates, 0);
   }, [Recognition, begin, language]);
 
   // Stop and use what was heard.
@@ -77,5 +79,6 @@ export function useSpeechInput({ language, onInterim, onFinal }) {
 
   useEffect(() => abort, [language, abort]);
 
-  return { supported: Boolean(Recognition), listening, problem, start, stop, abort };
+  const available = recognitionLocales(language).length > 0;
+  return { supported: Boolean(Recognition), available, listening, problem, start, stop, abort };
 }

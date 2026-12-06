@@ -5,9 +5,12 @@ import {
   Info, Languages, LoaderCircle, MapPin, Mic, Phone, RotateCcw, Search, Square, Volume2, VolumeX,
 } from 'lucide-react';
 import '@fontsource-variable/inter-tight';
+import '@fontsource/noto-sans-ol-chiki';
+import '@fontsource/noto-sans-meetei-mayek';
 import './styles.css';
 import { bloodLabel, confirmationCue, dateRange, formatDate, locationLabel, normalizeVoiceText, readRequest, readResults, retryReply, speechLocale } from './replies.mjs';
-import { languageById, localCommand, regional, voiceLanguages } from './voice-languages.mjs';
+import { interfaceLanguage, interfaceLocale, isTranslated, languageById, localCommand, regional, voiceLanguages } from './voice-languages.mjs';
+import { pickVoice } from './device-voice.mjs';
 import { createVoicePlayer } from './ninada-player.mjs';
 import { uiText } from './ui-language.mjs';
 import { joinDraft } from './speech-input.mjs';
@@ -35,8 +38,8 @@ function VoicePicker({ open, current, choose, dismiss, t }) {
     <div className="voice-grid">
       {voiceLanguages.map(option => <button type="button" className="voice-option" key={option.id}
         aria-pressed={current === option.id} onClick={() => choose(option.id)}>
-        <span lang={speechLocale(option.id)}>{option.label}</span>
-        {option.name !== option.label && <small>{option.name}</small>}
+        <span lang={speechLocale(option.id)} dir={option.rtl ? 'rtl' : undefined}>{option.label}</span>
+        {option.name !== option.label && <small>{option.name}{option.beta ? ' · Beta' : ''}</small>}
       </button>)}
     </div>
     {current && <button type="button" className="secondary" onClick={dismiss}>{t('back')}</button>}
@@ -232,7 +235,8 @@ function App() {
   const confirmCommand = regional[language]?.confirm || (language === 'hi' ? 'खोज शुरू करो' : language === 'hinglish' ? 'सर्च करो' : 'confirm search');
 
   useEffect(() => {
-    document.documentElement.lang = speechLocale(language);
+    document.documentElement.lang = interfaceLocale(language);
+    document.documentElement.dir = languageById[language].rtl && isTranslated(language) ? 'rtl' : 'ltr';
     document.title = `Rakt Khoj · ${uiText(language)('title')}`;
   }, [language]);
 
@@ -294,6 +298,7 @@ function App() {
 
   useEffect(() => {
     if (!chosenLanguage) return;
+    if (!languageById[chosenLanguage].model) { setVoiceState('device'); return; }
     let active = true;
     setVoiceState('loading');
     player.warm(chosenLanguage, progress => { if (active) setVoiceProgress(progress); }).then(({ cached }) => {
@@ -310,9 +315,10 @@ function App() {
     setAudioNotice('');
     setError('');
     if (id !== chosenLanguage) {
-      setVoiceState('loading');
+      const downloads = Boolean(languageById[id].model);
+      setVoiceState(downloads ? 'loading' : 'device');
       setVoiceProgress({ stage: 'download' });
-      setDownloadDismissed(false);
+      setDownloadDismissed(!downloads);
       setChosenLanguage(id);
     }
     try { localStorage.setItem(voicePreference, id); } catch {}
@@ -325,18 +331,21 @@ function App() {
       setAudioNotice(t('audioUnavailable'));
       return;
     }
-    const locale = speechLocale(replyLanguage);
+    const option = languageById[replyLanguage] || languageById.en;
+    // No device voice can read the script of some languages, so only the screen carries the reply.
+    if (!option.voices.length) {
+      setAudioNotice(t('audioUnavailable'));
+      return;
+    }
     const voices = synthesis.getVoices();
-    const matching = voices.filter(voice => voice.lang.toLowerCase().split('-')[0] === locale.slice(0, 2));
-    const voice = matching.find(item => item.lang === locale && item.localService)
-      || matching.find(item => item.localService) || matching.find(item => item.lang === locale) || matching[0];
+    const voice = pickVoice(voices, option.voices);
     synthesis.cancel();
     if (voices.length && !voice && replyLanguage !== 'en') {
-      setAudioNotice(t('noVoice'));
+      setAudioNotice(t(option.model ? 'noVoice' : 'audioUnavailable'));
       return;
     }
     const message = new SpeechSynthesisUtterance(value);
-    message.lang = voice?.lang || locale;
+    message.lang = voice?.lang || option.voices[0];
     if (voice) message.voice = voice;
     message.onerror = event => {
       if (['interrupted', 'canceled'].includes(event.error)) return;
@@ -348,7 +357,7 @@ function App() {
   function speak(value, replyLanguage = language, field, { review = false, replay = false } = {}) {
     mic.abort();
     setAudioNotice('');
-    if (voiceState === 'failed' && !field) { deviceSpeech(value, replyLanguage); return; }
+    if (!languageById[replyLanguage]?.model || (voiceState === 'failed' && !field)) { deviceSpeech(value, replyLanguage); return; }
     const cue = review ? normalizeVoiceText(confirmationCue(replyLanguage), replyLanguage) : undefined;
     player.speak(normalizeVoiceText(value, replyLanguage), replyLanguage, field, { cue, replay }).catch(() => deviceSpeech(value, replyLanguage));
   }
@@ -383,7 +392,7 @@ function App() {
   }
 
   function applyInterpretation(text, data) {
-    const replyLanguage = language;
+    const replyLanguage = interfaceLanguage(language);
     const reply = readRequest(data.plan, data.missing, replyLanguage);
     setTurns(previous => [...previous, { text, reply, language: replyLanguage }]);
     setPlan(data.plan);
@@ -515,6 +524,9 @@ function App() {
       <section className="intro" aria-labelledby="page-title">
         <h1 id="page-title">{t('title')}</h1>
         <p>{t('intro')}</p>
+        {languageById[language].beta && (isTranslated(language)
+          ? <p className="beta-note small"><Info size={16} aria-hidden="true" /><span>{t('betaNote')} <span lang="en">{uiText('en')('betaNote')}</span></span></p>
+          : <p className="beta-note small" lang="en"><Info size={16} aria-hidden="true" />The screen and replies for this language are in English for now. You can still speak or type your request in {languageById[language].name}. Confirm important details with the blood centre.</p>)}
       </section>
       <div className="toolbar">
         <div className="modes" role="group" aria-label={t('mode')}>
@@ -572,7 +584,7 @@ function App() {
                 }}
                 aria-describedby="dictation-help" />
               <div className="input-actions">
-                {mic.supported && <button type="button" className={mic.listening ? 'secondary mic listening' : 'secondary mic'} disabled={!!busy} onClick={toggleMic}>
+                {mic.supported && mic.available && <button type="button" className={mic.listening ? 'secondary mic listening' : 'secondary mic'} disabled={!!busy} onClick={toggleMic}>
                   {mic.listening ? <Square size={16} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
                   <span>{t(mic.listening ? 'micStop' : 'micStart')}</span>
                 </button>}
@@ -590,7 +602,7 @@ function App() {
               }} /> {t('autoSend')}</label>
               <span className="small muted" id="dictation-help">{plan && !missing.length ? t('sayConfirm', { command: confirmCommand }) : t('sendHint')}</span>
             </div>
-            <p className="small muted mic-note">{t(mic.supported ? 'micPrivacy' : 'micUnsupported')}</p>
+            <p className="small muted mic-note">{t(!mic.supported ? 'micUnsupported' : mic.available ? 'micPrivacy' : 'micLanguage')}</p>
           </form>}
           {plan && !missing.length && <a className="review-jump" href="#request-title">{t('reviewJump')} <ArrowRight size={16} aria-hidden="true" /></a>}
           {error && <div className="error" role="alert"><CircleAlert size={18} aria-hidden="true" />{error}</div>}

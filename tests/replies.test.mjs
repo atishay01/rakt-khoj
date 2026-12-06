@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { confirmationCue, normalizeVoiceText, readRequest, readResults, speechLocale } from '../src/replies.mjs';
+import { confirmationCue, locationLabel, normalizeVoiceText, readRequest, readResults, retryReply, speechLocale } from '../src/replies.mjs';
 import { localCommand, regional, voiceLanguages } from '../src/voice-languages.mjs';
 import { replyLanguage } from '../server/language.mjs';
 
@@ -42,7 +42,7 @@ test('Punjabi confirmation keeps the search details together and ends with the r
 
 test('regional voice options have local clarification, confirmation and digit pronunciation', () => {
   const plan = { task: 'stock', group: 'O-Ve', component: 'Packed Red Blood Cells', units: 2, state: 'Delhi' };
-  assert.equal(new Set(voiceLanguages.map(item => item.model)).size, 12);
+  assert.equal(new Set(voiceLanguages.map(item => item.model).filter(Boolean)).size, 12);
   for (const [language, profile] of Object.entries(regional)) {
     assert.equal(localCommand(profile.confirm + '।', language), 'confirm');
     assert.equal(localCommand(profile.read, language), 'results');
@@ -51,4 +51,34 @@ test('regional voice options have local clarification, confirmation and digit pr
   }
   assert.match(readRequest(plan, [], 'ta'), /ஓ நெகட்டிவ்/);
   assert.match(readRequest({ ...plan, group: 'O+Ve' }, [], 'ta'), /ஓ பாசிட்டிவ்/);
+});
+
+test('every voice language has the data it needs and the 22 scheduled languages are all offered', () => {
+  const ids = voiceLanguages.map(item => item.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const code of ['as', 'bn', 'brx', 'doi', 'gu', 'hi', 'kn', 'ks', 'kok', 'mai', 'ml', 'mni', 'mr', 'ne', 'or', 'pa', 'sa', 'sat', 'sd', 'ta', 'te', 'ur']) {
+    assert.ok(ids.includes(code), code);
+  }
+  for (const option of voiceLanguages) {
+    assert.ok(option.label && option.name && option.locale && Array.isArray(option.voices), option.id);
+    // A language reads in its own script only when it has a reviewed profile or a Ninada voice.
+    assert.ok(option.model || option.translated === false || regional[option.id], option.id);
+  }
+});
+
+test('untranslated languages read replies in English instead of Hindi', () => {
+  const plan = { task: 'stock', group: 'O-Ve', component: 'Packed Red Blood Cells', units: 2, state: 'Delhi' };
+  for (const language of ['brx', 'ks', 'mni', 'sat']) {
+    assert.match(readRequest(plan, [], language), /O negative, Packed Red Blood Cells/);
+    assert.match(readRequest(plan, ['state'], language), /Which state/);
+    assert.match(retryReply(language), /Please try again/);
+    assert.equal(confirmationCue(language), 'Say “confirm search” to continue.');
+  }
+});
+
+test('scripts the transliteration library cannot write keep place names as published', () => {
+  assert.equal(locationLabel({ state: 'Delhi', district: 'Lucknow' }, 'ur'), 'Lucknow, Delhi');
+  assert.match(locationLabel({ state: 'Delhi' }, 'ne'), /दिल्ली/);
+  const request = readRequest({ task: 'stock', group: 'AB+Ve', component: 'Plasma', state: 'Delhi' }, [], 'ur');
+  assert.match(request, /اے بی پازیٹو Plasma/);
 });

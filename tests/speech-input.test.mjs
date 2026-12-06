@@ -6,10 +6,14 @@ import { voiceLanguages } from '../src/voice-languages.mjs';
 const segment = (transcript, isFinal) => Object.assign([{ transcript }], { isFinal });
 
 test('every app language has a recognition locale and Punjabi falls back between spellings', () => {
-  for (const { id } of voiceLanguages) assert.ok(recognitionLocales(id).every(locale => /^[a-z]{2}(-[A-Za-z]+)*-IN$/.test(locale)), id);
+  for (const { id } of voiceLanguages) assert.ok(recognitionLocales(id).every(locale => /^[a-z]{2,3}(-[A-Za-z]{4})?-[A-Z]{2}$/.test(locale)), id);
   assert.deepEqual(recognitionLocales('pa'), ['pa-Guru-IN', 'pa-IN']);
   assert.deepEqual(recognitionLocales('hinglish'), ['hi-IN']);
   assert.deepEqual(recognitionLocales('unknown'), ['en-IN']);
+  // Manipuri and Santali have no browser recogniser, so voice input is hidden for them.
+  assert.deepEqual(recognitionLocales('mni'), []);
+  assert.deepEqual(recognitionLocales('sat'), []);
+  assert.deepEqual(recognitionLocales('ur'), ['ur-IN', 'ur-PK']);
 });
 
 test('support check finds the standard or prefixed API and is false when missing', () => {

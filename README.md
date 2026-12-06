@@ -32,7 +32,15 @@ For live voice search, copy `.env.example` to `.env` and set `GROQ_API_KEY` loca
 
 Try “Find blood centre contacts in Lucknow,” then “Find donation camps there this weekend.” Camps default to the next seven days, starting today in India, if no dates are supplied.
 
-Choose a language the first time you open the app. The picker offers English, Hindi, Hinglish, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu and Sanskrit. Your choice changes the interface and spoken replies. Hinglish shares the Hindi voice model. Names and addresses supplied by e-RaktKosh and the official blood component labels remain as published. Use the language button in the header to change your choice.
+Choose a language the first time you open the app. The picker offers English, Hinglish and all 22 languages of the Eighth Schedule of the Constitution, in three tiers. Your choice changes the interface and spoken replies. Names and addresses supplied by e-RaktKosh and the official blood component labels remain as published. Use the language button in the header to change your choice.
+
+| Tier | Languages | Interface | Spoken replies | Labelled |
+| --- | --- | --- | --- | --- |
+| Voiced | Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil, Telugu, Sanskrit (plus Hinglish on the Hindi model) | Translated | Ninada voice downloaded to the browser | Reviewed |
+| Device voice | Assamese, Dogri, Konkani, Maithili, Nepali, Sindhi, Urdu | Translated (Urdu is shown right-to-left; Sindhi is written in Devanagari) | The device's own speech voice, if it has one; otherwise replies stay on screen | **Beta** |
+| Dictation only | Bodo, Kashmiri, Manipuri, Santali | English interface | Device voice in English | **Beta** |
+
+Beta languages show a notice that their wording has **not been reviewed by native speakers**. The translations of the seven device-voice languages were drafted without a native reviewer, so treat them as a starting point. Pull requests from native speakers are especially welcome (see `src/ui-translations.json`). Bodo, Kashmiri, Manipuri and Santali are deliberately left untranslated until native translators can supply them; you can still dictate in them where the browser supports it, and Manipuri and Santali have no browser recogniser, so the microphone button is hidden for those two. Ol Chiki (Santali) and Meetei Mayek (Manipuri) labels use bundled Noto fonts.
 
 Spoken replies are on by default. Ninada runs the selected ONNX voice in the browser. The initial voice weights are about 28 MB plus the shared runtime. The browser remembers your selection and caches the weights when storage permits. Clearing site data clears both. If setup fails, retry it or use a matching device voice if available. Live interpretation and stock data still require their online services.
 

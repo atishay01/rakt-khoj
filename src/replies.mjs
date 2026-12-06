@@ -40,6 +40,8 @@ const punjabiPlaces = { Nainital: 'ਨੈਨੀਤਾਲ', Uttarakhand: 'ਉੱ�
 const groupNames = { A: 'ए', B: 'बी', AB: 'ए बी', O: 'ओ', Oh: 'ओ एच' };
 const groupPronunciations = {
   bn: ['এ', 'বি', 'ও', 'এইচ', 'পজিটিভ', 'নেগেটিভ'],
+  as: ['এ', 'বি', 'অ', 'এইচ', 'পজিটিভ', 'নেগেটিভ'],
+  ur: ['اے', 'بی', 'او', 'ایچ', 'پازیٹو', 'نیگیٹو'],
   gu: ['એ', 'બી', 'ઓ', 'એચ', 'પોઝિટિવ', 'નેગેટિવ'],
   kn: ['ಏ', 'ಬಿ', 'ಓ', 'ಎಚ್', 'ಪಾಸಿಟಿವ್', 'ನೆಗಟಿವ್'],
   ml: ['എ', 'ബി', 'ഒ', 'എച്ച്', 'പോസിറ്റീവ്', 'നെഗറ്റീവ്'],
@@ -50,11 +52,18 @@ const groupPronunciations = {
   te: ['ఏ', 'బి', 'ఓ', 'హెచ్', 'పాజిటివ్', 'నెగటివ్'],
 };
 export const locationLabel = (plan, language = 'en') => [...new Set([plan?.district, plan?.state].filter(Boolean))]
-  .map(name => language === 'en' ? name : (language === 'pa' && punjabiPlaces[name]) || toScript(places[name] || name, language)).join(', ');
+  .map(name => language === 'en' || keepsLatin(language) ? name : (language === 'pa' && punjabiPlaces[name]) || toScript(places[name] || name, language)).join(', ');
+
+// Urdu, Kashmiri, Manipuri and Santali scripts cannot be produced from Devanagari by the
+// transliteration library, so names and terms stay as published in those languages.
+const keepsLatin = language => {
+  const script = regional[language]?.script;
+  return Boolean(script) && script !== 'devanagari' && !sanscript.schemes[script];
+};
 
 function toScript(text, language) {
   const script = regional[language]?.script || 'devanagari';
-  return script === 'devanagari' ? text : sanscript.t(text, 'devanagari', script);
+  return script === 'devanagari' || keepsLatin(language) ? text : sanscript.t(text, 'devanagari', script);
 }
 
 const nativeTerms = {
@@ -71,6 +80,7 @@ export function normalizeVoiceText(text, language) {
   const digits = regional[language]?.digits || hindiDigits;
   return text.replace(/[A-Za-z]+|[0-9]+/g, value => {
     if (/^\d/.test(value)) return [...value].map(digit => digits[Number(digit)]).join(' ');
+    if (keepsLatin(language)) return value;
     return nativeTerms[value.toLowerCase()] ? toScript(nativeTerms[value.toLowerCase()], language)
       : sanscript.t(value.toLowerCase(), 'iast', script);
   });
@@ -108,6 +118,7 @@ function spokenGroup(value, language) {
 export const freshness = { recent: 'Reported within 24 hours', old: 'Older stock report', unknown: 'Unknown report time' };
 
 export function confirmationCue(language) {
+  language = interfaceLanguage(language);
   if (regional[language]) return regional[language].check;
   if (language === 'hi') return 'सही है तो कहिए, खोज शुरू करो।';
   if (language === 'hinglish') return 'सही है तो कहिए, सर्च करो।';
@@ -115,11 +126,12 @@ export function confirmationCue(language) {
 }
 
 export function readRequest(plan, missing, language = 'en') {
+  language = interfaceLanguage(language);
   const locale = regional[language];
   if (locale) {
     if (missing.length) return locale.questions[missing[0]];
     const location = `${locale.location}, ${locationLabel(plan, language)}`;
-    const component = plan.component ? toScript(components[plan.component] || plan.component, language) : null;
+    const component = plan.component ? keepsLatin(language) ? plan.component : toScript(components[plan.component] || plan.component, language) : null;
     const fields = plan.task === 'camps' ? [locale.camps, location, `${locale.date}, ${dateRange(plan, language)}`]
       : plan.task === 'directory' ? [locale.directory, location]
       : [`${spokenGroup(plan.group, language)} ${component}, ${locationLabel(plan, language)}`, plan.units && `${plan.units} ${locale.units}`, plan.governmentOnly && locale.government];
@@ -141,6 +153,7 @@ export function readRequest(plan, missing, language = 'en') {
 }
 
 export function readResults(result, language = 'en') {
+  language = interfaceLanguage(language);
   const { plan, centres, source } = result;
   const count = centres.length;
   const locale = regional[language];
@@ -191,10 +204,11 @@ export function readResults(result, language = 'en') {
   return [note, summary, preview, ...details].filter(Boolean).join(' ');
 }
 import sanscript from '@indic-transliteration/sanscript';
-import { regional, speechLocale } from './voice-languages.mjs';
+import { interfaceLanguage, regional, speechLocale } from './voice-languages.mjs';
 export { speechLocale };
 
 export function retryReply(language) {
+  language = interfaceLanguage(language);
   return regional[language]?.error || (language === 'en'
     ? 'Your request could not be completed. Please try again.'
     : 'अभी जवाब नहीं मिला इसलिए कृपया फिर से कोशिश करें।');
