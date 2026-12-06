@@ -10,7 +10,7 @@ const args = process.argv.slice(2);
 const selected = args.filter(arg => !arg.startsWith('--'));
 const fields = args.includes('--confirmation-only') ? ['confirm'] : args.includes('--retry-only') ? ['retry']
   : ['state', 'district', 'group', 'component', 'retry', 'confirm'];
-const languages = voiceLanguages.filter(item => !selected.length || selected.includes(item.id));
+const languages = voiceLanguages.filter(item => item.model && (!selected.length || selected.includes(item.id)));
 if (!languages.length) throw new Error('Choose at least one supported voice language.');
 const queue = [...new Set(languages.map(item => item.model))];
 

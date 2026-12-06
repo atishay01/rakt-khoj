@@ -1,4 +1,7 @@
-export const voiceLanguages = [
+// Each option has the Ninada voice model it speaks with (null when none exists), the BCP 47
+// tag for the lang attribute and dates, the device voice languages to try in order when there
+// is no Ninada voice, and flags for right-to-left scripts and translations awaiting review.
+const ninada = [
   ['en', 'English', 'English'],
   ['hi', 'हिन्दी', 'Hindi'],
   ['hinglish', 'हिंग्लिश', 'Hinglish'],
@@ -12,10 +15,41 @@ export const voiceLanguages = [
   ['ta', 'தமிழ்', 'Tamil'],
   ['te', 'తెలుగు', 'Telugu'],
   ['sa', 'संस्कृतम्', 'Sanskrit'],
-].map(([id, label, name]) => ({ id, label, name, model: id === 'hinglish' ? 'hi' : id }));
+].map(([id, label, name]) => {
+  const model = id === 'hinglish' ? 'hi' : id;
+  return { id, label, name, model, locale: `${model}-IN`, voices: [`${model}-IN`], rtl: false, beta: false };
+});
 
+// The remaining Eighth Schedule languages. Ninada has no voice for them, so replies use the
+// device's own speech voices. Devanagari languages fall back to a Hindi voice, which can read
+// the script. An empty list means no device voice can read the script.
+const deviceVoice = [
+  ['as', 'অসমীয়া', 'Assamese', 'as-IN', ['as-IN', 'bn-IN']],
+  ['doi', 'डोगरी', 'Dogri', 'doi-IN', ['hi-IN']],
+  ['kok', 'कोंकणी', 'Konkani', 'kok-IN', ['kok-IN', 'hi-IN']],
+  ['mai', 'मैथिली', 'Maithili', 'mai-IN', ['mai-IN', 'hi-IN']],
+  ['ne', 'नेपाली', 'Nepali', 'ne-IN', ['ne-NP', 'ne-IN', 'hi-IN']],
+  ['sd', 'सिन्धी', 'Sindhi', 'sd-Deva-IN', ['sd-IN', 'hi-IN']],
+  ['ur', 'اردو', 'Urdu', 'ur-IN', ['ur-IN', 'ur-PK'], true],
+].map(([id, label, name, locale, voices, rtl = false]) => ({ id, label, name, model: null, locale, voices, rtl, beta: true, translated: true }));
+
+// People can choose these and dictate or type in them, and the server understands what they say.
+// The screen and replies stay in English until a native translator supplies the interface text,
+// because wording that has not been checked could mislead someone looking for blood.
+const dictationOnly = [
+  ['brx', 'बड़ो', 'Bodo', 'brx-IN'],
+  ['ks', 'کٲشُر', 'Kashmiri', 'ks-Arab-IN', true],
+  ['mni', 'ꯃꯩꯇꯩꯂꯣꯟ', 'Manipuri', 'mni-Mtei-IN'],
+  ['sat', 'ᱥᱟᱱᱛᱟᱲᱤ', 'Santali', 'sat-Olck-IN'],
+].map(([id, label, name, locale, rtl = false]) => ({ id, label, name, model: null, locale, voices: ['en-IN'], rtl, beta: true, translated: false }));
+
+export const voiceLanguages = [...ninada, ...deviceVoice, ...dictationOnly];
 export const languageById = Object.fromEntries(voiceLanguages.map(item => [item.id, item]));
-export const speechLocale = language => `${languageById[language]?.model || 'en'}-IN`;
+export const speechLocale = language => languageById[language]?.locale || 'en-IN';
+// Interface and replies are English for languages that have no translation yet.
+export const isTranslated = language => languageById[language]?.translated !== false;
+export const interfaceLocale = language => isTranslated(language) ? speechLocale(language) : 'en-IN';
+export const interfaceLanguage = language => isTranslated(language) ? language : 'en';
 const fields = ['state', 'district', 'group', 'component'];
 function profile(script, prompts, commands, labels, messages, digits) {
   const [confirm, read] = commands;
@@ -88,10 +122,54 @@ export const regional = {
     'स्थानम्|रक्तकेन्द्रसम्पर्कः|रक्तदानशिबिरम्|दिनाङ्कः|एककानि|केवलं सर्वकारीयकेन्द्राणि|प्रतिवेदितः रक्तसञ्चयः|रक्तसञ्चयः अज्ञातः|पुरातनं प्रतिवेदनम्|गतचतुर्विंशतिघण्टानां प्रतिवेदनम्|दूरभाषसङ्ख्या|परिणामाः|प्रथमाः त्रयः परिणामाः|इदं काल्पनिकम् उदाहरणम्|रक्तकेन्द्रे रक्तसञ्चयं निश्चिनुत',
     ['विवरणं सम्यक् चेत् वदत, अन्वेषणं आरभत।', 'अनुरोधः पूर्णः न अभवत्। पुनः प्रयतध्वम्।'],
     'शून्यम् एकम् द्वे त्रीणि चत्वारि पञ्च षट् सप्त अष्ट नव'),
+  // generated:start (translations for languages without a Ninada voice)
+  as: profile("latin",
+    ["কোন ৰাজ্যত সন্ধান কৰিম?", "কোন জিলাত সন্ধান কৰিম?", "তেজৰ গোট কি? পজিটিভ নে নেগেটিভ?", "চিকিৎসকে তেজৰ কোন উপাদান লিখিছে?"],
+    ["সন্ধান আৰম্ভ কৰক", "ফলাফল পঢ়ক"],
+    "স্থান|তেজ কেন্দ্ৰৰ যোগাযোগ|ৰক্তদান শিবিৰ|তাৰিখ|ইউনিট|চৰকাৰী কেন্দ্ৰ কেৱল|প্ৰতিবেদনত মজুত|মজুত অজ্ঞাত|পুৰণি প্ৰতিবেদন|যোৱা চব্বিশ ঘণ্টাৰ প্ৰতিবেদন|ফোন নম্বৰ|ফলাফল|প্ৰথম তিনিটা ফলাফল|এইটো এটা কাল্পনিক ডেম’|তেজ কেন্দ্ৰৰ লগত মজুত নিশ্চিত কৰক",
+    ["তথ্য শুদ্ধ হ’লে কওক, সন্ধান আৰম্ভ কৰক।", "অনুৰোধ সম্পূৰ্ণ নহ’ল। পুনৰ চেষ্টা কৰক।"],
+    "শূন্য এক দুই তিনি চাৰি পাঁচ ছয় সাত আঠ ন"),
+  doi: profile("devanagari",
+    ["कुस राज्य च खोजचै?", "कुस जिले च खोजचै?", "खून दा ग्रुप कीह् ऐ? पॉज़िटिव जां निगेटिव?", "डाक्टर ने खून दा कुन हिस्सा लिखेआ ऐ?"],
+    ["खोज शुरू करो", "नतीजे पढ़ो"],
+    "थाह्र|खून केंदरें दे संपर्क|रक्तदान शिविर|तरीक|यूनिट|सिर्फ सरकारी केंदर|रिपोर्ट च भंडार|भंडार पता नेईं|पुराना रिपोर्ट|पिछले चौबी घंटें दा रिपोर्ट|फोन नंबर|नतीजे|पैह्ले त्रै नतीजे|एह् इक कथित डेमो ऐ|खून केंदर कोला भंडार पक्का करो",
+    ["ब्योरा ठीक ऐ तां बोलो, खोज शुरू करो।", "दरखास्त पूरी नेईं होई। फी कोशश करो।"],
+    "सिफर इक दो त्रै चार पंज छे सत्त अट्ठ नौं"),
+  kok: profile("devanagari",
+    ["खंयच्या राज्यांत सोदूंक?", "खंयच्या जिल्ह्यांत सोदूंक?", "रगत गट कितलो? पॉझिटिव्ह वा निगेटिव्ह?", "दोतोरान रगताचो खंयचो घटक बरयला?"],
+    ["सोद सुरू करात", "निकाल वाचात"],
+    "थळ|रगत केंद्रांचो संपर्क|रक्तदान शिबीर|तारीख|युनिट|फकत सरकारी केंद्रां|अहवालांतलो साठो|साठो म्हायत ना|पोरणो अहवाल|फाटल्या चोवीस वरांचो अहवाल|फोन नंबर|निकाल|पयले तीन निकाल|हें एक काल्पनीक डेमो|रगत केंद्राकडेन साठो खात्री करात",
+    ["तपशील बरोबर आसल्यार सांगात, सोद सुरू करात.", "विनंती पुराय जाली ना. परत यत्न करात."],
+    "शून्य एक दोन तीन चार पांच सा सात आठ नव"),
+  mai: profile("devanagari",
+    ["कोन राज्य मे खोजी?", "कोन जिला मे खोजी?", "रक्त समूह की अछि? पॉजिटिव वा निगेटिव?", "चिकित्सक रक्तक कोन घटक लिखने छथि?"],
+    ["खोज शुरू करू", "परिणाम पढ़ू"],
+    "स्थान|रक्त केंद्रक संपर्क|रक्तदान शिविर|तिथि|यूनिट|मात्र सरकारी केंद्र|रिपोर्ट मे भंडार|भंडार अज्ञात|पुरान रिपोर्ट|पछिला चौबीस घंटाक रिपोर्ट|फोन नंबर|परिणाम|पहिल तीन परिणाम|ई एकटा काल्पनिक डेमो अछि|रक्त केंद्रसँ भंडारक पुष्टि करू",
+    ["विवरण ठीक अछि तँ कहू, खोज शुरू करू।", "अनुरोध पूरा नहि भेल। फेर प्रयास करू।"],
+    "शून्य एक दू तीन चारि पाँच छ सात आठ नौ"),
+  ne: profile("devanagari",
+    ["कुन राज्यमा खोज्ने?", "कुन जिल्लामा खोज्ने?", "रक्त समूह के हो? पोजिटिभ कि नेगेटिभ?", "डाक्टरले रगतको कुन अवयव लेख्नुभएको छ?"],
+    ["खोज सुरु गर्नुहोस्", "नतिजा पढ्नुहोस्"],
+    "स्थान|रक्त केन्द्रको सम्पर्क|रक्तदान शिविर|मिति|इकाइ|सरकारी केन्द्र मात्र|रिपोर्टमा भण्डार|भण्डार थाहा छैन|पुरानो रिपोर्ट|पछिल्लो चौबीस घण्टाको रिपोर्ट|फोन नम्बर|नतिजा|पहिलो तीन नतिजा|यो काल्पनिक डेमो हो|रक्त केन्द्रसँग भण्डार पुष्टि गर्नुहोस्",
+    ["विवरण ठीक भए भन्नुहोस्, खोज सुरु गर्नुहोस्।", "अनुरोध पूरा भएन। फेरि प्रयास गर्नुहोस्।"],
+    "शून्य एक दुई तीन चार पाँच छ सात आठ नौ"),
+  sd: profile("devanagari",
+    ["कहिड़ी रियासत में खोजियां?", "कहिड़े ज़िले में खोजियां?", "ख़ून जो ग्रुप छा आहे? पॉज़िटिव या निगेटिव?", "डॉक्टर ख़ून जो कहिड़ो हिस्सो लिखियो आहे?"],
+    ["खोज शुरू करियो", "नतीजा पढ़ो"],
+    "जॻह|ख़ून केंद्रनि जा संपर्क|रक्तदान शिविर|तारीख़|यूनिट|सिर्फ़ सरकारी केंद्र|रिपोर्ट में भंडार|भंडार अणजाण आहे|पुरानी रिपोर्ट|पिछिले चौवीह कलाकनि जी रिपोर्ट|फ़ोन नंबर|नतीजा|पहिरीं टे नतीजा|हीउ हिकु फ़र्ज़ी डेमो आहे|ख़ून केंद्र सां भंडार जी पुख़्तगी करियो",
+    ["तफ़्सील सही आहिनि त चओ, खोज शुरू करियो।", "दरख़्वास्त पूरी कोन थी। फिरी कोशिश करियो।"],
+    "सिफ़र हिकु बे टे चार पंज छह सत अठ नव"),
+  ur: profile("latin",
+    ["کس ریاست میں تلاش کریں؟", "کس ضلع میں تلاش کریں؟", "بلڈ گروپ کیا ہے؟ پازیٹو یا نیگیٹو؟", "ڈاکٹر نے خون کا کون سا جزو لکھا ہے؟"],
+    ["تلاش شروع کریں", "نتائج پڑھیں"],
+    "مقام|بلڈ سینٹر کے رابطے|خون عطیہ کیمپ|تاریخ|یونٹ|صرف سرکاری سینٹر|رپورٹ میں اسٹاک|اسٹاک معلوم نہیں|پرانی رپورٹ|پچھلے چوبیس گھنٹوں کی رپورٹ|فون نمبر|نتائج|پہلے تین نتائج|یہ ایک فرضی ڈیمو ہے|بلڈ سینٹر سے اسٹاک کی تصدیق کریں",
+    ["اگر تفصیلات درست ہیں تو کہیں، تلاش شروع کریں۔", "درخواست مکمل نہیں ہوئی۔ دوبارہ کوشش کریں۔"],
+    "صفر ایک دو تین چار پانچ چھ سات آٹھ نو"),
+  // generated:end
 };
 
 const normalizeCommand = text => text.normalize('NFC').trim()
-  .replace(/^[“"‘']+|[.!?,।॥”"’']+$/gu, '').trim().replace(/\s+/gu, ' ').toLowerCase();
+  .replace(/^[“"‘']+|[.!?,।॥۔؟،᱾꯫”"’']+$/gu, '').trim().replace(/\s+/gu, ' ').toLowerCase();
 const confirmEnglish = /^(confirm (the )?search|search now)$/u;
 const confirmRomanHindi = /^(?:khoj|search) (?:(?:shuru|shuroo),? )?(?:karo|kare|karen|karein|kariye|kijiye|kar do)(?: please)?$/u;
 const confirmHindi = /^(?:खोज (?:शुरू|शुरु) |(?:सर्च|खोज) )(?:करो|करे|करें|करिए|करिये|कीजिए|कीजिये|कर दो)$/u;
