@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, Check, ChevronDown, CircleAlert, Clock3, Droplet,
-  Info, Languages, LoaderCircle, MapPin, Phone, RotateCcw, Search, Volume2, VolumeX,
+  Info, Languages, LoaderCircle, MapPin, Mic, Phone, RotateCcw, Search, Square, Volume2, VolumeX,
 } from 'lucide-react';
 import '@fontsource-variable/inter-tight';
 import './styles.css';
@@ -10,6 +10,8 @@ import { bloodLabel, confirmationCue, dateRange, formatDate, locationLabel, norm
 import { languageById, localCommand, regional, voiceLanguages } from './voice-languages.mjs';
 import { createVoicePlayer } from './ninada-player.mjs';
 import { uiText } from './ui-language.mjs';
+import { joinDraft } from './speech-input.mjs';
+import { useSpeechInput } from './use-speech-input.mjs';
 
 const voicePreference = 'rakt-khoj.voice-language';
 function savedLanguage() {
@@ -253,6 +255,35 @@ function App() {
 
   useEffect(() => () => clearTimeout(sendTimer.current), []);
 
+  // Words spoken into the microphone are added after anything already typed.
+  const dictationBase = useRef('');
+  const mic = useSpeechInput({
+    language,
+    onInterim: text => setDraft(joinDraft(dictationBase.current, text)),
+    onFinal: text => {
+      setDraft(joinDraft(dictationBase.current, text));
+      // Let the field show the text first, then use the same auto-send timer as pasted text.
+      requestAnimationFrame(() => { if (input.current) scheduleSend(input.current); });
+    },
+  });
+
+  function silence() {
+    player.stop();
+    window.speechSynthesis?.cancel();
+  }
+
+  function toggleMic() {
+    player.unlock();
+    if (mic.listening) { mic.stop(); return; }
+    cancelAutoSend();
+    silence();
+    setAudioNotice('');
+    setError('');
+    dictationBase.current = draft;
+    mic.start();
+    input.current?.focus();
+  }
+
   useEffect(() => {
     if (turnList.current) turnList.current.scrollTop = turnList.current.scrollHeight;
   }, [turns]);
@@ -315,6 +346,7 @@ function App() {
   }
 
   function speak(value, replyLanguage = language, field, { review = false, replay = false } = {}) {
+    mic.abort();
     setAudioNotice('');
     if (voiceState === 'failed' && !field) { deviceSpeech(value, replyLanguage); return; }
     const cue = review ? normalizeVoiceText(confirmationCue(replyLanguage), replyLanguage) : undefined;
@@ -323,6 +355,7 @@ function App() {
 
   function reset(nextMode = mode) {
     cancelAutoSend();
+    mic.abort();
     player.stop();
     setMode(nextMode);
     setScreen('search');
@@ -372,6 +405,7 @@ function App() {
   async function submit(event) {
     event.preventDefault();
     cancelAutoSend();
+    mic.abort();
     if (composing.current) return;
     const text = draft.trim();
     if (!text || lock.current) return;
@@ -416,6 +450,7 @@ function App() {
   async function search() {
     if (!plan || missing.length) return;
     cancelAutoSend();
+    mic.abort();
     player.unlock();
     player.stop();
     await run('search', async () => {
@@ -459,7 +494,7 @@ function App() {
     <header className="topbar"><div className="top-inner">
       <a className="brand" href="/"><span className="brand-icon"><Droplet size={21} aria-hidden="true" /></span>Rakt Khoj</a>
       <div className="toolbar-actions" role="group" aria-label={t('voiceSettings')}>
-        <button type="button" className="reset language-button" disabled={!!busy} aria-label={`${t('changeLanguage')}, ${languageById[language].label}`} onClick={() => { cancelAutoSend(); setPickerOpen(true); }}>
+        <button type="button" className="reset language-button" disabled={!!busy} aria-label={`${t('changeLanguage')}, ${languageById[language].label}`} onClick={() => { cancelAutoSend(); mic.abort(); setPickerOpen(true); }}>
           <Languages size={18} aria-hidden="true" /> {languageById[language].label}<ChevronDown size={16} aria-hidden="true" />
         </button>
         <button type="button" className="reset audio-toggle" aria-label={t('spokenReplies')} title={t(spokenReplies ? 'mute' : 'unmute')} aria-pressed={spokenReplies} onClick={() => {
@@ -523,7 +558,7 @@ function App() {
                 onChange={event => {
                   setDraft(event.target.value);
                   if (event.nativeEvent.inputType === 'insertFromPaste') scheduleSend(event.currentTarget);
-                  else cancelAutoSend();
+                  else { cancelAutoSend(); mic.abort(); }
                 }}
                 onCompositionStart={() => { composing.current = true; cancelAutoSend(); }}
                 onCompositionEnd={() => { composing.current = false; }}
@@ -536,10 +571,17 @@ function App() {
                   }
                 }}
                 aria-describedby="dictation-help" />
-              <button className="primary send" type="submit" disabled={!!busy || !draft.trim()}>
-                {t(busy === 'interpret' ? 'reading' : 'send')}
-                {busy === 'interpret' ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}
-              </button>
+              <div className="input-actions">
+                {mic.supported && <button type="button" className={mic.listening ? 'secondary mic listening' : 'secondary mic'} disabled={!!busy} onClick={toggleMic}>
+                  {mic.listening ? <Square size={16} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
+                  <span>{t(mic.listening ? 'micStop' : 'micStart')}</span>
+                </button>}
+                <span className="mic-status" role="status">{mic.listening ? t('micListening') : ''}</span>
+                <button className="primary send" type="submit" disabled={!!busy || !draft.trim()}>
+                  {t(busy === 'interpret' ? 'reading' : 'send')}
+                  {busy === 'interpret' ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}
+                </button>
+              </div>
             </div>
             <div className="composer-options">
               <label className="auto-send"><input type="checkbox" checked={autoSend} onChange={event => {
@@ -548,9 +590,11 @@ function App() {
               }} /> {t('autoSend')}</label>
               <span className="small muted" id="dictation-help">{plan && !missing.length ? t('sayConfirm', { command: confirmCommand }) : t('sendHint')}</span>
             </div>
+            <p className="small muted mic-note">{t(mic.supported ? 'micPrivacy' : 'micUnsupported')}</p>
           </form>}
           {plan && !missing.length && <a className="review-jump" href="#request-title">{t('reviewJump')} <ArrowRight size={16} aria-hidden="true" /></a>}
           {error && <div className="error" role="alert"><CircleAlert size={18} aria-hidden="true" />{error}</div>}
+          {mic.problem && <div className="error" role="alert"><CircleAlert size={18} aria-hidden="true" />{t(mic.problem)}</div>}
           {audioNotice && <div className="error" role="status"><Volume2 size={18} aria-hidden="true" />{audioNotice}</div>}
           {!demo && !turns.length && <div className="examples">
             <h3>{t('examples')}</h3>

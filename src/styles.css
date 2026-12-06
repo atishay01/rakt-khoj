@@ -96,6 +96,14 @@ textarea:focus-visible { outline: 0; }
 .secondary:hover:not(:disabled), .icon-button:hover, .call:hover { background: var(--soft); }
 .icon-button { min-width: 44px; padding: 8px; }
 .send { align-self: flex-end; }
+.input-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.input-actions .send { margin-left: auto; }
+.mic-status { color: var(--accent); font-size: .875rem; font-weight: 600; }
+.mic.listening { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mic.listening:hover:not(:disabled) { background: var(--accent-hover); }
+.mic.listening svg { animation: mic-pulse 1.2s ease-in-out infinite; }
+.mic-note { margin-top: 4px; }
+@keyframes mic-pulse { 50% { opacity: .4; } }
 .text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; border: 0; background: transparent; color: var(--accent); text-decoration: underline; font-size: .875rem; font-weight: 600; }
 .demo-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 
@@ -199,6 +207,6 @@ footer a:hover { color: var(--accent); }
   .language-button > svg:last-child { width: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .spin { animation: none; }
+  .spin, .mic.listening svg { animation: none; }
   .primary, .secondary, .icon-button, .call { transition: none; }
 }

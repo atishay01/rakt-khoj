@@ -202,7 +202,7 @@ async function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://www.eraktkosh.mohfw.gov.in https://hemanth.github.io https://huggingface.co https://*.hf.co; object-src 'none'; frame-ancestors 'none'; base-uri 'self'");
   try {
     const url = new URL(req.url, 'http://localhost');
