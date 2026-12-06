@@ -18,6 +18,8 @@ Connect the GitHub repository to Render as a Blueprint. `render.yaml` deploys th
 
 To enable live dictation interpretation, set `GROQ_API_KEY` in the Render service's environment settings. Keep `.env` local. Live results depend on e-RaktKosh responding.
 
+Requests are limited to 40 per minute for each visitor. Behind a proxy or load balancer, set `TRUST_PROXY_HOPS` to the number of proxies in front of the app, for example `1` for one load balancer. The app then reads the visitor's address from `X-Forwarded-For`. Leave it unset when the app is reached directly, otherwise a caller could forge the header to avoid the limit. If it is wrong, every visitor shares one limit.
+
 ## Try the prototype
 
 1. Open **Try a demo** and choose **Try blood stock**. The example omits the component, so the app asks what the doctor's request says and keeps Search disabled.
