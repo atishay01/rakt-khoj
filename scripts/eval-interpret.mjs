@@ -13,14 +13,19 @@ if (!process.env.GROQ_API_KEY) {
 const { languages } = JSON.parse(await readFile(new URL('./interpret-sentences.json', import.meta.url), 'utf8'));
 const chosen = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(languages);
 const gap = Number(process.env.EVAL_GAP_MS || 13000);
+/** @param {number} ms */
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
 // A different address per request keeps the app's own rate limit out of the way.
 const server = createApp({ env: { ...process.env, TRUST_PROXY_HOPS: '1' }, log: () => {} });
-await new Promise(done => server.listen(0, '127.0.0.1', done));
-const url = `http://127.0.0.1:${server.address().port}/api/interpret`;
+await new Promise(done => server.listen(0, '127.0.0.1', () => done(undefined)));
+const url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/api/interpret`;
 
 let count = 0;
+/**
+ * @param {string} language
+ * @param {string} text
+ */
 async function interpret(language, text) {
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(url, {

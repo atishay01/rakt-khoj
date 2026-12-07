@@ -9,6 +9,7 @@ const neutral = /^(?:prbc|rbc|ffp|sdp|ab|oh|[abo])(?:\s*(?:positive|negative|[-+
 // Before "positive" or "negative" it can only mean the blood group.
 const spokenO = /(?<![\p{L}\p{M}])(?:ও(?=\s*(?:পজিটিভ|পজেটিভ|নেগেটিভ|নিগেটিভ))|ଓ(?=\s*(?:ପଜିଟିଭ|ପଜେଟିଭ|ନେଗେଟିଭ)))/gu;
 
+/** @param {string} text */
 export function normalizeDictation(text) {
   return text
     .replace(spokenO, 'O')
@@ -19,13 +20,19 @@ export function normalizeDictation(text) {
     .replace(/டெல்லி|தில்லி|దిల్లీ|ದೆಹಲಿ|ഡൽഹി|দিল্লি|દિલ્હી|ਦਿੱਲੀ|ଦିଲ୍ଲୀ|দিল্লী|دہلی|دلی|दिल्ली/gu, ' Delhi ');
 }
 
+/**
+ * The language for replies: en, hi or hinglish.
+ * @param {string} text The dictation.
+ * @param {unknown} detected What the model thought the dictation's language was.
+ * @param {unknown} previous The language the visitor chose.
+ */
 export function replyLanguage(text, detected, previous) {
-  const fallback = supported.includes(previous) ? previous : 'en';
+  const fallback = typeof previous === 'string' && supported.includes(previous) ? previous : 'en';
   if (neutral.test(text.trim())) return fallback;
   if (devanagari.test(text)) {
     return detected === 'hinglish' || englishTerms.test(text) ? 'hinglish' : 'hi';
   }
   if (hindiWords.test(text)) return englishTerms.test(text) ? 'hinglish' : 'hi';
   if (englishPhrases.test(text)) return 'en';
-  return supported.includes(detected) ? detected : fallback;
+  return typeof detected === 'string' && supported.includes(detected) ? detected : fallback;
 }

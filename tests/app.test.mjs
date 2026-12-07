@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
+import { posix, sep } from 'node:path';
 import { createApp } from '../server/app.mjs';
 import { createLog } from '../server/log.mjs';
 import { createUpstream } from '../server/upstream.mjs';
@@ -138,13 +139,19 @@ test('the canary passes on good replies and fails when stock can no longer be re
 test('the Docker build stage copies every server file the browser code imports', () => {
   const copied = readFileSync('Dockerfile', 'utf8').match(/^COPY (server\/.+) \.\/server\/\r?$/m)[1].split(' ');
   const needed = new Set();
-  const follow = (file, folder) => {
-    for (const [, prefix, name] of readFileSync(`${folder}/${file}`, 'utf8').matchAll(/from '(\.\.\/server\/|\.\/)([^']+)'/g)) {
-      if (prefix === './' && folder !== 'server') continue;
-      needed.add(`server/${name}`);
-      follow(name, 'server');
+  // Only imports that run: type-only imports and JSDoc @import comments vanish from the bundle.
+  const imports = path => readFileSync(path, 'utf8').matchAll(/^(?:import|export)(?! type)[^;]*? from '([^']+)'/gm);
+  const follow = path => {
+    for (const [, target] of imports(path)) {
+      const file = posix.join(posix.dirname(path), target);
+      if (!file.startsWith('server/') || needed.has(file)) continue;
+      needed.add(file);
+      follow(file);
     }
   };
-  for (const file of readdirSync('src').filter(name => /\.(mjs|jsx)$/.test(name))) follow(file, 'src');
+  for (const name of readdirSync('src', { recursive: true })) {
+    if (/\.(mjs|js|ts|tsx)$/.test(name)) follow(posix.join('src', name.split(sep).join('/')));
+  }
+  assert.ok(needed.size > 0, 'no server imports were found, so this test is not looking in the right place');
   for (const file of needed) assert.ok(copied.includes(file), `${file} is missing from the Dockerfile build stage`);
 });

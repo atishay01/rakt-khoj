@@ -2,7 +2,7 @@ FROM node:24-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
-COPY index.html vite.config.ts ./
+COPY index.html vite.config.ts tsconfig.json ./
 COPY src ./src
 COPY server/domain.mjs server/stock-form.mjs server/catalog.json ./server/
 COPY public ./public

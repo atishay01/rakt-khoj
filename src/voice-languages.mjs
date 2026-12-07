@@ -1,6 +1,9 @@
+/** @import { MissingField, VoiceLanguage } from './types.ts' */
+
 // Each option has the Ninada voice model it speaks with (null when none exists), the BCP 47
 // tag for the lang attribute and dates, the device voice languages to try in order when there
 // is no Ninada voice, and flags for right-to-left scripts and translations awaiting review.
+/** @type {VoiceLanguage[]} */
 const ninada = [
   ['en', 'English', 'English'],
   ['hi', 'हिन्दी', 'Hindi'],
@@ -23,7 +26,8 @@ const ninada = [
 // The remaining Eighth Schedule languages. Ninada has no voice for them, so replies use the
 // device's own speech voices. Devanagari languages fall back to a Hindi voice, which can read
 // the script. An empty list means no device voice can read the script.
-const deviceVoice = [
+/** @type {VoiceLanguage[]} */
+const deviceVoice = /** @type {[string, string, string, string, string[], boolean?][]} */ ([
   ['as', 'অসমীয়া', 'Assamese', 'as-IN', ['as-IN', 'bn-IN']],
   ['doi', 'डोगरी', 'Dogri', 'doi-IN', ['hi-IN']],
   ['kok', 'कोंकणी', 'Konkani', 'kok-IN', ['kok-IN', 'hi-IN']],
@@ -31,36 +35,81 @@ const deviceVoice = [
   ['ne', 'नेपाली', 'Nepali', 'ne-IN', ['ne-NP', 'ne-IN', 'hi-IN']],
   ['sd', 'सिन्धी', 'Sindhi', 'sd-Deva-IN', ['sd-IN', 'hi-IN']],
   ['ur', 'اردو', 'Urdu', 'ur-IN', ['ur-IN', 'ur-PK'], true],
-].map(([id, label, name, locale, voices, rtl = false]) => ({ id, label, name, model: null, locale, voices, rtl, beta: true, translated: true }));
+]).map(([id, label, name, locale, voices, rtl = false]) => ({ id, label, name, model: null, locale, voices, rtl, beta: true, translated: true }));
 
 // People can choose these and dictate or type in them, and the server understands what they say.
 // The screen and replies stay in English until a native translator supplies the interface text,
 // because wording that has not been checked could mislead someone looking for blood.
-const dictationOnly = [
+/** @type {VoiceLanguage[]} */
+const dictationOnly = /** @type {[string, string, string, string, boolean?][]} */ ([
   ['brx', 'बड़ो', 'Bodo', 'brx-IN'],
   ['ks', 'کٲشُر', 'Kashmiri', 'ks-Arab-IN', true],
   ['mni', 'ꯃꯩꯇꯩꯂꯣꯟ', 'Manipuri', 'mni-Mtei-IN'],
   ['sat', 'ᱥᱟᱱᱛᱟᱲᱤ', 'Santali', 'sat-Olck-IN'],
-].map(([id, label, name, locale, rtl = false]) => ({ id, label, name, model: null, locale, voices: ['en-IN'], rtl, beta: true, translated: false }));
+]).map(([id, label, name, locale, rtl = false]) => ({ id, label, name, model: null, locale, voices: ['en-IN'], rtl, beta: true, translated: false }));
 
 export const voiceLanguages = [...ninada, ...deviceVoice, ...dictationOnly];
+/** @type {Record<string, VoiceLanguage>} */
 export const languageById = Object.fromEntries(voiceLanguages.map(item => [item.id, item]));
+/** @param {string} language */
 export const speechLocale = language => languageById[language]?.locale || 'en-IN';
 // Interface and replies are English for languages that have no translation yet.
+/** @param {string} language */
 export const isTranslated = language => languageById[language]?.translated !== false;
+/** @param {string} language */
 export const interfaceLocale = language => isTranslated(language) ? speechLocale(language) : 'en-IN';
+/** @param {string} language */
 export const interfaceLanguage = language => isTranslated(language) ? language : 'en';
+/** @type {MissingField[]} */
 const fields = ['state', 'district', 'group', 'component'];
+
+/**
+ * Spoken reply text for a language without hand-written replies in replies.mjs.
+ * @typedef {object} RegionalProfile
+ * @property {string} script The sanscript scheme for the language's script.
+ * @property {Record<MissingField, string>} questions
+ * @property {string} confirm The spoken command that starts a search.
+ * @property {string} read The spoken command that reads the results.
+ * @property {string} location
+ * @property {string} directory
+ * @property {string} camps
+ * @property {string} date
+ * @property {string} units
+ * @property {string} government
+ * @property {string} stock
+ * @property {string} unknown
+ * @property {string} old
+ * @property {string} recent
+ * @property {string} phone
+ * @property {string} results
+ * @property {string} firstThree
+ * @property {string} demo
+ * @property {string} checkStock
+ * @property {string} check The spoken request to confirm.
+ * @property {string} error
+ * @property {string[]} digits The words for 0 to 9.
+ */
+
+/**
+ * @param {string} script
+ * @param {string[]} prompts
+ * @param {string[]} commands
+ * @param {string} labels
+ * @param {string[]} messages
+ * @param {string} digits
+ * @returns {RegionalProfile}
+ */
 function profile(script, prompts, commands, labels, messages, digits) {
   const [confirm, read] = commands;
   const [location, directory, camps, date, units, government, stock, unknown, old, recent, phone, results, firstThree, demo, checkStock] = labels.split('|');
   return {
-    script, questions: Object.fromEntries(fields.map((field, index) => [field, prompts[index]])),
+    script, questions: /** @type {Record<MissingField, string>} */ (Object.fromEntries(fields.map((field, index) => [field, prompts[index]]))),
     confirm, read, location, directory, camps, date, units, government, stock, unknown, old, recent, phone, results, firstThree, demo, checkStock,
     check: messages[0], error: messages[1], digits: digits.split(' '),
   };
 }
 
+/** @type {Record<string, RegionalProfile>} */
 export const regional = {
   bn: profile('bengali',
     ['কোন রাজ্যে খুঁজব?', 'কোন জেলায় খুঁজব?', 'রক্তের গ্রুপ কী? পজিটিভ না নেগেটিভ?', 'ডাক্তার রক্তের কোন উপাদান লিখেছেন?'],
@@ -168,12 +217,19 @@ export const regional = {
   // generated:end
 };
 
+/** @param {string} text */
 const normalizeCommand = text => text.normalize('NFC').trim()
   .replace(/^[“"‘']+|[.!?,।॥۔؟،᱾꯫”"’']+$/gu, '').trim().replace(/\s+/gu, ' ').toLowerCase();
 const confirmEnglish = /^(confirm (the )?search|search now)$/u;
 const confirmRomanHindi = /^(?:khoj|search) (?:(?:shuru|shuroo),? )?(?:karo|kare|karen|karein|kariye|kijiye|kar do)(?: please)?$/u;
 const confirmHindi = /^(?:खोज (?:शुरू|शुरु) |(?:सर्च|खोज) )(?:करो|करे|करें|करिए|करिये|कीजिए|कीजिये|कर दो)$/u;
 
+/**
+ * A spoken or typed command the app handles itself, without asking the server.
+ * @param {string} text
+ * @param {string} language
+ * @returns {'confirm' | 'results' | null}
+ */
 export function localCommand(text, language) {
   const command = normalizeCommand(text);
   const profile = regional[language];
