@@ -69,7 +69,7 @@ Phases, each merged into `main` of atishay01/rakt-khoj by PR:
 2. Reliability: server-first stock search with browser fallback, cache, retry, circuit breaker, daily canary, JSON logs (PRs #2, #4).
 3. Real users: installable offline app, saved results, low-data mode, call and directions buttons, accessibility tests, `npm run eval` (PR #3).
 4. Split `main.jsx` into components and hooks, TypeScript, ESLint, Prettier, GitHub Actions v7 (PR #6). Render region fix: PR #5.
-5. Admin area, Google sign-in, audit log, public API (branch `atishay/phase-5`, committed locally, not pushed or merged as of 7 December 2026).
+5. Admin area, Google sign-in, audit log, public API (branch `atishay/phase-5`, pushed to `mine`, no PR and not merged as of 7 December 2026).
 
 Phase 5 decisions the owner made (December 2026):
 
@@ -82,7 +82,7 @@ Phase 5 decisions the owner made (December 2026):
 
 ### Next session: put Phase 5 live (start here)
 
-State on 7 December 2026: all Phase 5 code is committed on local branch `atishay/phase-5`, but **not pushed** and with no PR yet. `npm run check` (59 tests) and `npm run test:browser` (11 tests) pass, and the Docker image builds. The branch exists only on this computer until it is pushed to `mine`, so do not delete it or reset it.
+State on 7 December 2026: all Phase 5 code is committed on branch `atishay/phase-5` and pushed to `mine`, with no PR yet. `npm run check` (59 tests) and `npm run test:browser` (11 tests) pass, and the Docker image builds. Work on that branch (`git switch atishay/phase-5`, `git pull`).
 
 The owner will bring these inputs (they asked to supply them in the next session, not before):
 
@@ -96,7 +96,7 @@ Then, in order:
 
 1. Put the values in the local `.env` only (git-ignored): `DATABASE_URL`, `DATABASE_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAILS`, and `PUBLIC_URL=http://localhost:5173`. Never write the token or secret into CLAUDE.md, memory, commits, logs, URLs or chat summaries.
 2. `npm run dev`, open `http://localhost:5173/admin/`, sign in with Google, create a key, call `/api/v1/stock` with it, revoke it, and check the audit log. This is the **first test against real Turso and real Google**: until now both were faked in tests, so fix anything that differs (Turso's HTTP API: https://docs.turso.tech/sdk/http/reference). Vite listens on 127.0.0.1; if `localhost` does not load, use `127.0.0.1:5173` for both `PUBLIC_URL` and the Google redirect URI.
-3. Run `npm run check`, `npm run build` and `npm run test:browser`. Ask the owner before committing; suggested split: (a) storage, sign-in, audit log and admin page, (b) public API. Push to `mine`, open a PR, merge only when asked.
+3. Run `npm run check`, `npm run build` and `npm run test:browser`. Ask the owner before committing; suggested split: (a) storage, sign-in, audit log and admin page, (b) public API. Push to `mine`, open a PR to `main`, merge only when asked.
 4. After merge, the owner sets the six variables in the Render dashboard of rakt-khoj-1 (`PUBLIC_URL=https://rakt-khoj-1.onrender.com`). Verify live: sign-in, create a key, an API call, and that keys survive a restart or redeploy (proves Turso, not memory, is in use: the admin page shows Storage).
 5. Update this section and the phase list once Phase 5 is live.
 
