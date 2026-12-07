@@ -1,7 +1,6 @@
 import { useModalDialog } from '../hooks/use-modal-dialog.ts';
-import { speechLocale } from '../replies.mjs';
 import type { Translate } from '../types.ts';
-import { voiceLanguages } from '../voice-languages.mjs';
+import { speechLocale, voiceLanguages } from '../voice-languages.mjs';
 
 interface Props {
   open: boolean;

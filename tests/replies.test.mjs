@@ -7,9 +7,8 @@ import {
   readRequest,
   readResults,
   retryReply,
-  speechLocale,
 } from '../src/replies.mjs';
-import { localCommand, regional, voiceLanguages } from '../src/voice-languages.mjs';
+import { localCommand, regional, speechLocale, voiceLanguages } from '../src/voice-languages.mjs';
 import { replyLanguage } from '../server/language.mjs';
 
 test('Hindi and Hinglish confirmation variants trigger only for standalone commands', () => {

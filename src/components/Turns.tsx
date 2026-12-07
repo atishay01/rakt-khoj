@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { speechLocale } from '../replies.mjs';
+import { speechLocale } from '../voice-languages.mjs';
 import type { Translate } from '../types.ts';
 
 export interface Turn {
