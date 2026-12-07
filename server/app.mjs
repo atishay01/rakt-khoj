@@ -6,7 +6,7 @@ import { brotliCompress, gzip, constants } from 'node:zlib';
 import {
   catalog, groups, componentNames, tasks, emptyPlan, validatePlan, missingFields,
   normalizeRows, demoPlan, demoRows, indiaDate, campDates,
-  normalizeDiscovery, discoveryDemoRows, mergePlan, unclear, rollingCampDates,
+  normalizeDiscovery, discoveryDemoRows, mergePlan, unclear, rollingCampDates, calendar,
 } from './domain.mjs';
 import { normalizeDictationPlaces, replyLanguage } from './language.mjs';
 import { groqPatch } from './groq-json.mjs';
@@ -98,7 +98,7 @@ async function reason(text, current, previousLanguage, { key, model }) {
     'Choose stock for reported blood stock, directory for blood centre contacts, camps for donation events. Task is null on a clarification or correction that does not switch search type.',
     'Use English district names and exact state names. For a named district without an explicit state, state can be null. The server resolves unique districts. City Delhi alone gives only the state. Chandigarh can be both.',
     'For stock, never guess the group, sign, component or units. Blood alone does not specify a component. PRBC means Packed Red Blood Cells. Platelets alone is ambiguous. Set governmentOnly false only when asked to remove that filter.',
-    `For camps, today in India is ${today}. Resolve explicitly requested relative dates into an inclusive YYYY-MM-DD range. A single date sets both dates. Weekend means Saturday and Sunday. When changing dates, return the entire requested date range.`,
+    `For camps, today in India is ${today}. Resolve explicitly requested relative dates into an inclusive YYYY-MM-DD range. A single date sets both dates. Weekend means Saturday and Sunday. This weekend and next weekend both mean the first Saturday and Sunday in the calendar, unless the user says the weekend after. When changing dates, return the entire requested date range. Calendar: ${calendar(today)}.`,
     rollingDates ? 'The app already resolved the rolling date window. Leave startDate and endDate null for this request.' : '',
     `Current plan: ${JSON.stringify(current)}. States: ${states}.`,
   ].join('\n');

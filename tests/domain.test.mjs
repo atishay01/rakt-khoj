@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { campDates, demoPlan, mergePlan, missingFields, normalizeDiscovery, normalizeRows, rollingCampDates, sourceParams, unclear, validatePlan } from '../server/domain.mjs';
+import { calendar, campDates, demoPlan, mergePlan, missingFields, normalizeDiscovery, normalizeRows, rollingCampDates, sourceParams, unclear, validatePlan } from '../server/domain.mjs';
 
 test('a missing component blocks search and voice corrections retain other filters', () => {
   const incomplete = demoPlan(0);
@@ -43,6 +43,10 @@ test('discovery plans need a location and clear stock-only filters', () => {
   assert.equal(directory.units, null);
   assert.equal(validatePlan({ task: 'directory', district: 'Lucknow' }).state, 'Uttar Pradesh');
   assert.throws(() => validatePlan({ task: 'camps', state: 'Delhi', district: 'Lucknow' }), /does not match/);
+});
+
+test('the calendar given to the model names each weekday correctly across a year end', () => {
+  assert.equal(calendar('2026-12-31', 3), 'Thursday 2026-12-31, Friday 2027-01-01, Saturday 2027-01-02');
 });
 
 test('camp results stay inside the confirmed date range', () => {
