@@ -69,7 +69,7 @@ Phases, each merged into `main` of atishay01/rakt-khoj by PR:
 2. Reliability: server-first stock search with browser fallback, cache, retry, circuit breaker, daily canary, JSON logs (PRs #2, #4).
 3. Real users: installable offline app, saved results, low-data mode, call and directions buttons, accessibility tests, `npm run eval` (PR #3).
 4. Split `main.jsx` into components and hooks, TypeScript, ESLint, Prettier, GitHub Actions v7 (PR #6). Render region fix: PR #5.
-5. Admin area, Google sign-in, audit log, public API (branch `atishay/phase-5`, not yet merged as of 7 December 2026).
+5. Admin area, Google sign-in, audit log, public API (branch `atishay/phase-5`, committed locally, not pushed or merged as of 7 December 2026).
 
 Phase 5 decisions the owner made (December 2026):
 
@@ -82,7 +82,7 @@ Phase 5 decisions the owner made (December 2026):
 
 ### Next session: put Phase 5 live (start here)
 
-State on 7 December 2026: all Phase 5 code is on local branch `atishay/phase-5`, **uncommitted** (no commit, no push, no PR yet). `npm run check` (59 tests) and `npm run test:browser` (11 tests) pass, and the Docker image builds. Check `git status` first: the work exists only in this folder, so do not switch branches with `git switch -f`, stash or reset it away.
+State on 7 December 2026: all Phase 5 code is committed on local branch `atishay/phase-5`, but **not pushed** and with no PR yet. `npm run check` (59 tests) and `npm run test:browser` (11 tests) pass, and the Docker image builds. The branch exists only on this computer until it is pushed to `mine`, so do not delete it or reset it.
 
 The owner will bring these inputs (they asked to supply them in the next session, not before):
 
