@@ -1,0 +1,85 @@
+{
+  "note": "Drafted without native speakers. A failure can mean the sentence is unnatural, not only that the model misread it.",
+  "languages": {
+    "en": [
+      { "text": "I need two units of B negative whole blood in Jaipur", "expect": { "task": "stock", "district": "Jaipur", "group": "B-Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "Show blood donation camps in Pune", "expect": { "task": "camps", "district": "Pune" } }
+    ],
+    "hinglish": [
+      { "text": "Lucknow mein O positive packed red blood cells ke do unit chahiye", "expect": { "task": "stock", "district": "Lucknow", "group": "O+Ve", "component": "Packed Red Blood Cells", "units": 2 } },
+      { "text": "Patna ke blood bank ke phone number batao", "expect": { "task": "directory", "district": "Patna" } }
+    ],
+    "hi": [
+      { "text": "लखनऊ में दो यूनिट ओ पॉज़िटिव पैक्ड रेड ब्लड सेल्स चाहिए", "expect": { "task": "stock", "district": "Lucknow", "group": "O+Ve", "component": "Packed Red Blood Cells", "units": 2 } },
+      { "text": "पटना के ब्लड बैंक के फ़ोन नंबर बताओ", "expect": { "task": "directory", "district": "Patna" } }
+    ],
+    "bn": [
+      { "text": "কলকাতায় দুই ইউনিট ও পজিটিভ প্যাকড রেড ব্লাড সেল দরকার", "expect": { "task": "stock", "district": "Kolkata", "group": "O+Ve", "component": "Packed Red Blood Cells", "units": 2 } },
+      { "text": "কলকাতার ব্লাড ব্যাংকের ফোন নম্বর দিন", "expect": { "task": "directory", "district": "Kolkata" } }
+    ],
+    "gu": [
+      { "text": "અમદાવાદમાં બે યુનિટ બી પોઝિટિવ હોલ બ્લડ જોઈએ છે", "expect": { "task": "stock", "district": "Ahmedabad", "group": "B+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "અમદાવાદમાં રક્તદાન શિબિર બતાવો", "expect": { "task": "camps", "district": "Ahmedabad" } }
+    ],
+    "kn": [
+      { "text": "ಮೈಸೂರಿನಲ್ಲಿ ಎರಡು ಯೂನಿಟ್ ಎ ಪಾಸಿಟಿವ್ ಪ್ಯಾಕ್ಡ್ ರೆಡ್ ಬ್ಲಡ್ ಸೆಲ್ಸ್ ಬೇಕು", "expect": { "task": "stock", "district": "Mysore", "group": "A+Ve", "component": "Packed Red Blood Cells", "units": 2 } },
+      { "text": "ಮೈಸೂರಿನ ರಕ್ತ ನಿಧಿಗಳ ಫೋನ್ ನಂಬರ್ ಕೊಡಿ", "expect": { "task": "directory", "district": "Mysore" } }
+    ],
+    "ml": [
+      { "text": "എറണാകുളത്ത് രണ്ട് യൂണിറ്റ് ഒ നെഗറ്റീവ് ഹോൾ ബ്ലഡ് വേണം", "expect": { "task": "stock", "district": "Ernakulam", "group": "O-Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "എറണാകുളത്തെ രക്തബാങ്കുകളുടെ ഫോൺ നമ്പർ തരൂ", "expect": { "task": "directory", "district": "Ernakulam" } }
+    ],
+    "mr": [
+      { "text": "नागपूरमध्ये दोन युनिट बी निगेटिव्ह पॅक्ड रेड ब्लड सेल्स हवेत", "expect": { "task": "stock", "district": "Nagpur", "group": "B-Ve", "component": "Packed Red Blood Cells", "units": 2 } },
+      { "text": "नागपूरमधील रक्तदान शिबिरे दाखवा", "expect": { "task": "camps", "district": "Nagpur" } }
+    ],
+    "or": [
+      { "text": "କଟକରେ ଦୁଇ ୟୁନିଟ୍ ଓ ପଜିଟିଭ୍ ହୋଲ୍ ବ୍ଲଡ୍ ଦରକାର", "expect": { "task": "stock", "district": "Cuttack", "group": "O+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "କଟକର ବ୍ଲଡ୍ ବ୍ୟାଙ୍କର ଫୋନ୍ ନମ୍ବର ଦିଅନ୍ତୁ", "expect": { "task": "directory", "district": "Cuttack" } }
+    ],
+    "pa": [
+      { "text": "ਲੁਧਿਆਣਾ ਵਿੱਚ ਦੋ ਯੂਨਿਟ ਏ ਪਾਜ਼ਿਟਿਵ ਹੋਲ ਬਲੱਡ ਚਾਹੀਦਾ ਹੈ", "expect": { "task": "stock", "district": "Ludhiana", "group": "A+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "ਲੁਧਿਆਣਾ ਵਿੱਚ ਖੂਨਦਾਨ ਕੈਂਪ ਦੱਸੋ", "expect": { "task": "camps", "district": "Ludhiana" } }
+    ],
+    "ta": [
+      { "text": "சென்னையில் இரண்டு யூனிட் ஓ பாசிட்டிவ் பேக்ட் ரெட் பிளட் செல்ஸ் வேண்டும்", "expect": { "task": "stock", "district": "Chennai", "group": "O+Ve", "component": "Packed Red Blood Cells", "units": 2 } },
+      { "text": "சென்னையில் உள்ள இரத்த வங்கிகளின் தொலைபேசி எண்களைக் கொடுங்கள்", "expect": { "task": "directory", "district": "Chennai" } }
+    ],
+    "te": [
+      { "text": "హైదరాబాద్‌లో రెండు యూనిట్ల బి పాజిటివ్ హోల్ బ్లడ్ కావాలి", "expect": { "task": "stock", "district": "Hyderabad", "group": "B+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "హైదరాబాద్‌లో రక్తదాన శిబిరాలు చూపించండి", "expect": { "task": "camps", "district": "Hyderabad" } }
+    ],
+    "sa": [
+      { "text": "लखनऊनगरे ओ धनात्मकस्य होल् ब्लड् इत्यस्य द्वौ यूनिट् आवश्यकौ", "expect": { "task": "stock", "district": "Lucknow", "group": "O+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "पुणेनगरे रक्तदानशिबिराणि दर्शयतु", "expect": { "task": "camps", "district": "Pune" } }
+    ],
+    "as": [
+      { "text": "পাটনাত দুই ইউনিট ও পজিটিভ হোল ব্লাড লাগে", "expect": { "task": "stock", "district": "Patna", "group": "O+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "জয়পুৰৰ ব্লাড বেংকৰ ফোন নম্বৰ দিয়ক", "expect": { "task": "directory", "district": "Jaipur" } }
+    ],
+    "doi": [
+      { "text": "जम्मू च ओ पाजिटिव होल ब्लड दे दो यूनिट चाहिदे न", "expect": { "task": "stock", "district": "Jammu", "group": "O+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "जम्मू दे ब्लड बैंक दे फोन नंबर दस्सो", "expect": { "task": "directory", "district": "Jammu" } }
+    ],
+    "kok": [
+      { "text": "उत्तर गोंयांत ओ पॉझिटिव्ह होल ब्लडाचे दोन युनिट जाय", "expect": { "task": "stock", "district": "North Goa", "group": "O+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "उत्तर गोंयांतल्या ब्लड बँकांचे फोन नंबर दियात", "expect": { "task": "directory", "district": "North Goa" } }
+    ],
+    "mai": [
+      { "text": "दरभंगा मे दू यूनिट ओ पॉजिटिव होल ब्लड चाही", "expect": { "task": "stock", "district": "Darbhanga", "group": "O+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "दरभंगाक ब्लड बैंकक फोन नंबर बताउ", "expect": { "task": "directory", "district": "Darbhanga" } }
+    ],
+    "ne": [
+      { "text": "लखनऊमा दुई युनिट ओ पोजिटिभ होल ब्लड चाहियो", "expect": { "task": "stock", "district": "Lucknow", "group": "O+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "पुणेमा रक्तदान शिविरहरू देखाउनुहोस्", "expect": { "task": "camps", "district": "Pune" } }
+    ],
+    "sd": [
+      { "text": "जयपुर में ओ पॉज़िटिव होल ब्लड जा ॿ यूनिट खपनि", "expect": { "task": "stock", "district": "Jaipur", "group": "O+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "जयपुर जे ब्लड बैंक जा फ़ोन नंबर ॾियो", "expect": { "task": "directory", "district": "Jaipur" } }
+    ],
+    "ur": [
+      { "text": "لکھنؤ میں او پازیٹو ہول بلڈ کے دو یونٹ چاہئیں", "expect": { "task": "stock", "district": "Lucknow", "group": "O+Ve", "component": "Whole Blood", "units": 2 } },
+      { "text": "پٹنہ کے بلڈ بینک کے فون نمبر بتائیں", "expect": { "task": "directory", "district": "Patna" } }
+    ]
+  }
+}

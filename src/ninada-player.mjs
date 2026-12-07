@@ -110,6 +110,15 @@ export function createVoicePlayer() {
     window.speechSynthesis?.cancel();
   }
 
+  // Stops any voice download and frees the speech engine, for low-data mode.
+  function release() {
+    stop();
+    prepared?.reject(new Error('Voice turned off.'));
+    prepared = null;
+    worker?.terminate();
+    worker = null;
+  }
+
   async function savedClip(url, cache, signal) {
     if (!url) return null;
     try {
@@ -183,5 +192,5 @@ export function createVoicePlayer() {
     }
   }
 
-  return { warm, unlock, speak, stop };
+  return { warm, unlock, speak, stop, release };
 }

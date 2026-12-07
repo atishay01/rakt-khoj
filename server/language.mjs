@@ -5,8 +5,15 @@ const englishTerms = /\b(?:blood|cent(?:re|er)s?|phone|numbers?|stock|camps?|dis
 const englishPhrases = /\b(?:find|show|look for|look up|i need|i want|where|please|what about|instead|only|next seven days)\b/i;
 const neutral = /^(?:prbc|rbc|ffp|sdp|ab|oh|[abo])(?:\s*(?:positive|negative|[-+]))?[.\s]*$/i;
 
-export function normalizeDictationPlaces(text) {
+// In Bengali-Assamese and Odia script the letter said for blood group O is also the word "and".
+// Before "positive" or "negative" it can only mean the blood group.
+const spokenO = /(?<![\p{L}\p{M}])(?:ও(?=\s*(?:পজিটিভ|পজেটিভ|নেগেটিভ|নিগেটিভ))|ଓ(?=\s*(?:ପଜିଟିଭ|ପଜେଟିଭ|ନେଗେଟିଭ)))/gu;
+
+export function normalizeDictation(text) {
   return text
+    .replace(spokenO, 'O')
+    .replace(/उत्तर गोंय/gu, ' North Goa ')
+    .replace(/दक्षिण गोंय/gu, ' South Goa ')
     .replace(/சண்டிகார்|சண்டிகர்|சண்டிகட்|చండీగఢ్|చండీగఢ్‌|ಚಂಡೀಗಢ|ചണ്ഡീഗഢ്|চণ্ডীগড়|ચંડીગઢ|ਚੰਡੀਗੜ੍ਹ|ଚଣ୍ଡିଗଡ଼|चंडीगढ़|चंदीगड|چندی گڑھ|چنڈی گڑھ/gu, ' Chandigarh ')
     .replace(/புது தில்லி|புது டெல்லி|नई दिल्ली|नवी दिल्ली|نئی دہلی/gu, ' New Delhi ')
     .replace(/டெல்லி|தில்லி|దిల్లీ|ದೆಹಲಿ|ഡൽഹി|দিল্লি|દિલ્હી|ਦਿੱਲੀ|ଦିଲ୍ଲୀ|দিল্লী|دہلی|دلی|दिल्ली/gu, ' Delhi ');

@@ -10,7 +10,13 @@ docker compose up --build
 
 Open [Rakt Khoj on localhost](http://localhost:3000). Select a language, then choose **Try a demo → Try blood stock**. You can review the request and see sample results without an account, API keys or a `.env` file.
 
-For a local run with Node 24, use `npm ci`, `npm run build` and `npm start`. Run the stock validation checks with `npm test`.
+For a local run with Node 24, use `npm ci`, `npm run build` and `npm start`.
+
+## Check your changes
+
+- `npm test` runs the logic and server tests. They need no network or keys.
+- `npm run build` then `npm run test:browser` drives the app in headless Chrome or Edge: the main screens, offline use, a 320px-wide phone in every language and an [axe](https://github.com/dequelabs/axe-core) accessibility check. e-RaktKosh and the model are faked. Set `CHROME_PATH` if the browser is not found.
+- `npm run eval` sends [sample sentences](scripts/interpret-sentences.json) in 19 languages to the real model and lists the ones it misreads. It needs `GROQ_API_KEY`, uses about 56,000 tokens and takes about nine minutes. Add language codes to run a part, for example `npm run eval -- hi ta`. The sentences were drafted without native speakers.
 
 ## Host the demo on Render
 
@@ -48,6 +54,15 @@ Ninada's [runtime code](https://github.com/hemanth/ninada) is MIT and its [model
 
 The download dialog reports model bytes and can be dismissed while setup continues. The browser prefers Ninada’s lighter mobile model for each language and falls back to the Studio weights if the download fails. Fixed clarifications play bundled WAVs when available. When the confirmation instruction is bundled, Ninada synthesizes the request details and the player joins both parts before starting one continuous clip. `node scripts/render-prompts.mjs en hi` regenerates recordings for specific languages. Search results open on a separate screen before the worker generates their spoken summary. **Back to search** keeps the confirmed request and stops playback.
 
+## On a phone, on a slow connection and offline
+
+- **Install:** the app can be installed from the browser. Where the browser offers it, an **Install app** button appears at the bottom. On iPhone, use Safari's **Add to Home Screen**.
+- **Offline:** after one visit the app opens without a connection and says it is offline. The last live results stay on the device for up to 24 hours under **View saved results**, so contacts remain reachable. A new search needs the internet.
+- **Low-data mode:** choose it above the language list, or in the voice download window, to skip the voice download and use the device's own voice. It starts on when the browser reports data saving or a 2G connection.
+- **Calling and directions:** each listing with a phone number has a **Call now** button. **Directions** opens Google Maps with the centre's published name and address. Results are not sorted by distance: e-RaktKosh replies carry no coordinates, and its own nearby lookup returned no listings when checked in December 2026.
+
+The wording added for these features has **not been reviewed by native speakers in any language**, including the otherwise reviewed ones.
+
 ## Data and dependencies
 
 - The **Speak** button uses the browser's built-in speech recognition (Chrome, Edge and Safari; Firefox does not offer it, so type or use Wispr Flow there). Browsers usually send the audio to their own speech service, such as Google's in Chrome, so Rakt Khoj shows a notice beside the button. The microphone switches off whenever the app speaks, you type, or you leave the screen. Rakt Khoj itself receives only the recognised text and never the audio. Sanskrit has no browser recogniser, so it listens for Hindi.
@@ -57,12 +72,13 @@ The download dialog reports model bytes and can be dismissed while setup continu
 - Live results carry their source and report timestamps. Invalid quantities and test listings have unknown stock. Confirm stock and collection requirements with the centre and hospital team. The app provides lookup only.
 - If e-RaktKosh or Groq is unavailable, the app shows an error. You can open the official portal or choose **Try a demo** for fictional results.
 
-Conversation state lives in the current browser page. The app keeps no transcript or stock database. The Groq API receives the submitted transcript and structured search context for interpretation.
+Conversation state lives in the current browser page. The app keeps no transcript and no database. The browser keeps the language and low-data choices, and the last live results (public listings and the search filters, including blood group) for up to 24 hours; **Delete saved results** removes them. The Groq API receives the submitted transcript and structured search context for interpretation.
 
 ## Reliability and monitoring
 
 - The server reuses e-RaktKosh answers from memory: stock for 1 minute, camps for 10 minutes and centre contacts for 1 hour. The "Retrieved" time on screen is when e-RaktKosh actually answered.
-- A network or server error is retried once. After three failed calls in a row, the server stops calling that endpoint for 30 seconds and answers immediately instead.
+- When every endpoint is failing, the server shows its last good answer with a warning that it may be out of date: stock up to 30 minutes old, camps up to 6 hours and contacts up to 24 hours. For stock, the browser tries e-RaktKosh itself first. This memory is lost when the server restarts.
+- A network or server error from e-RaktKosh or Groq is retried once. After three failed calls in a row, the server stops calling that e-RaktKosh endpoint for 30 seconds and answers immediately instead.
 - `GET /api/health` shows each endpoint as `ok`, `failing`, `down` or `unknown` (not asked since startup). `ok` stays `true` while e-RaktKosh is down, so the host does not restart a working app.
 - `npm run canary` checks all four endpoints against Chandigarh listings. A [scheduled workflow](.github/workflows/canary.yml) runs it daily.
 - Logs are one JSON object per line. They record routes, status codes, timings and source failures, never dictation, search filters, visitor addresses or keys.

@@ -17,10 +17,10 @@ const portalReply = () => Response.json([{
 }]);
 const down = () => new Response('', { status: 404 });
 
-async function start(t, { request = async () => down(), env = {} } = {}) {
+async function start(t, { request = async () => down(), env = {}, now } = {}) {
   const lines = [];
   const log = createLog(line => lines.push(line));
-  const server = createApp({ env, log, upstream: createUpstream({ request, log, retryDelay: 0 }) });
+  const server = createApp({ env, log, upstream: createUpstream({ request, log, retryDelay: 0, now }) });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   t.after(() => { server.closeAllConnections(); server.close(); });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -65,6 +65,32 @@ test('when e-RaktKosh is down the visitor gets a clear message, and demo mode st
   const demo = await post('/api/search', { plan, demo: true });
   assert.equal(demo.status, 200);
   assert.equal(demo.body.source, 'demo');
+});
+
+test('during an outage the last good answer is shown, marked as old, and only for so long', async t => {
+  let clock = Date.now();
+  let healthy = true;
+  const { post } = await start(t, { now: () => clock, request: async () => healthy ? formReply() : down() });
+  const first = await post('/api/search', { plan });
+  assert.equal(first.body.stale, undefined);
+
+  healthy = false;
+  clock += 5 * 60000;
+  const old = await post('/api/search', { plan });
+  assert.equal(old.status, 200);
+  assert.equal(old.body.stale, true);
+  assert.equal(old.body.fetchedAt, first.body.fetchedAt);
+  assert.equal(old.body.centres[0].name, 'Form Centre');
+
+  clock += 30 * 60000;
+  assert.equal((await post('/api/search', { plan })).status, 502);
+});
+
+test('a missing asset is a 404, while other unknown paths get the app', async t => {
+  const { base } = await start(t);
+  const asset = await fetch(`${base}/assets/gone-abc123.js`);
+  assert.equal(asset.status, 404);
+  assert.match(asset.headers.get('content-type'), /json/);
 });
 
 test('logs hold no search filters, dictation or visitor details', async t => {

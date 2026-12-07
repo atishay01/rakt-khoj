@@ -8,7 +8,7 @@ import {
   normalizeRows, demoPlan, demoRows, indiaDate, campDates,
   normalizeDiscovery, discoveryDemoRows, mergePlan, unclear, rollingCampDates, calendar,
 } from './domain.mjs';
-import { normalizeDictationPlaces, replyLanguage } from './language.mjs';
+import { normalizeDictation, replyLanguage } from './language.mjs';
 import { groqPatch } from './groq-json.mjs';
 import { sourceNames, sourcesFor } from './eraktkosh.mjs';
 import { createUpstream } from './upstream.mjs';
@@ -96,7 +96,7 @@ async function reason(text, current, previousLanguage, { key, model }) {
     'Set language to en for English, hi for Hindi, or hinglish for Hindi-English sentences. Romanized Hindi counts as Hindi or Hinglish. Return null for language-neutral fragments such as place names, numbers, blood groups or abbreviations alone. Medical terms alone do not make a Hindi sentence Hinglish.',
     `Return null for fields the user did not change. The server preserves them. Use ${unclear} only for an explicitly requested but unclear group or component. For example, “change it to B” without a sign needs clarification for group.`,
     'Choose stock for reported blood stock, directory for blood centre contacts, camps for donation events. Task is null on a clarification or correction that does not switch search type.',
-    'Use English district names and exact state names. For a named district without an explicit state, state can be null. The server resolves unique districts. City Delhi alone gives only the state. Chandigarh can be both.',
+    'Use English district names and exact state names. Set state only when the dictation names a state or union territory: the language spoken says nothing about the location. For a named district without an explicit state, state can be null. The server resolves unique districts. City Delhi alone gives only the state. Chandigarh can be both.',
     'For stock, never guess the group, sign, component or units. Blood alone does not specify a component. PRBC means Packed Red Blood Cells. Platelets alone is ambiguous. Set governmentOnly false only when asked to remove that filter.',
     `For camps, today in India is ${today}. Resolve explicitly requested relative dates into an inclusive YYYY-MM-DD range. A single date sets both dates. Weekend means Saturday and Sunday. This weekend and next weekend both mean the first Saturday and Sunday in the calendar, unless the user says the weekend after. When changing dates, return the entire requested date range. Calendar: ${calendar(today)}.`,
     rollingDates ? 'The app already resolved the rolling date window. Leave startDate and endDate null for this request.' : '',
@@ -106,7 +106,7 @@ async function reason(text, current, previousLanguage, { key, model }) {
     model,
     key,
     properties: planProperties,
-    messages: [{ role: 'system', content: prompt }, { role: 'user', content: normalizeDictationPlaces(text) }],
+    messages: [{ role: 'system', content: prompt }, { role: 'user', content: normalizeDictation(text) }],
   });
   if ((parsed.task ?? current.task) === 'camps' && rollingDates) {
     Object.assign(parsed, rollingDates);
@@ -134,15 +134,20 @@ async function search(plan, demo, upstream) {
       failure = error;
     }
   }
+  // Every endpoint failed. An older answer, labelled as such, is more use than an error.
+  for (const source of sourcesFor(plan)) {
+    const old = upstream.stale(source);
+    if (old) return { ...result('live', old.fetchedAt, source.centres(old.data, Date.now())), stale: true };
+  }
   throw failure;
 }
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm',
   '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.wav': 'audio/wav',
-  '.json': 'application/json',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json',
 };
-const compressible = new Set(['.html', '.js', '.mjs', '.css', '.svg', '.json', '.wasm']);
+const compressible = new Set(['.html', '.js', '.mjs', '.css', '.svg', '.json', '.wasm', '.webmanifest']);
 const assetsDir = resolve(ROOT, 'assets') + sep;
 const compressed = new Map();
 
@@ -165,7 +170,10 @@ async function encode(path, info, encoding) {
 async function serveStatic(req, res, url) {
   const requested = resolve(ROOT, `.${decodeURIComponent(url.pathname)}`);
   if (requested !== ROOT && !requested.startsWith(ROOT + sep)) return json(res, 403, { error: 'Forbidden' });
-  const file = await readStatic(requested) || await readStatic(resolve(ROOT, 'index.html'));
+  let file = await readStatic(requested);
+  // A missing asset must not be answered with the page, or the browser would cache HTML as a script.
+  if (!file && requested.startsWith(assetsDir)) return json(res, 404, { error: 'File not found.' });
+  file ||= await readStatic(resolve(ROOT, 'index.html'));
   if (!file) return json(res, 404, { error: 'The app has not been built. Run npm run build.' });
   const extension = extname(file.path);
   const headers = {
