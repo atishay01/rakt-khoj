@@ -20,7 +20,7 @@ For a local run with Node 24, use `npm ci`, `npm run build` and `npm start`.
 
 ## Host the demo on Render
 
-Connect the GitHub repository to Render as a Blueprint. `render.yaml` deploys the existing Dockerfile as a free Singapore web service and checks `/api/health`. Open the assigned `onrender.com` URL and run **Try a demo** from start to finish. Render's free service can take time to wake after inactivity.
+Connect the GitHub repository to Render as a Blueprint. `render.yaml` deploys the existing Dockerfile as a free Oregon web service and checks `/api/health`. Do not move it to Singapore: a service there could not reach e-RaktKosh. Open the assigned `onrender.com` URL and run **Try a demo** from start to finish. Render's free service can take time to wake after inactivity.
 
 To enable live dictation interpretation, set `GROQ_API_KEY` in the Render service's environment settings. Keep `.env` local. Live results depend on e-RaktKosh responding.
 
