@@ -30,7 +30,7 @@ const clean = (value) =>
 const day = 86400000;
 export const indiaDate = (now = Date.now()) => new Date(now + 19800000).toISOString().slice(0, 10);
 /** @param {string} date @param {number} days */
-export const addDays = (date, days) => new Date(Date.parse(date) + days * day).toISOString().slice(0, 10);
+const addDays = (date, days) => new Date(Date.parse(date) + days * day).toISOString().slice(0, 10);
 
 // The model cannot reliably work out weekdays from a date, so it is given them.
 export const calendar = (today = indiaDate(), days = 14) =>
@@ -275,7 +275,7 @@ export function discoveryDemoRows(plan) {
  * Reads e-RaktKosh's "O+Ve : 8, B-Ve : 1" lists, keyed by lower-case group such as "o+".
  * @param {unknown} text
  */
-export function quantities(text) {
+function quantities(text) {
   /** @type {Record<string, number>} */
   const result = {};
   for (const token of String(text || '').split(',')) {

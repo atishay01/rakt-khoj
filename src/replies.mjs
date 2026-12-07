@@ -332,7 +332,6 @@ export function readResults(result, language = 'en') {
 }
 import sanscript from '@indic-transliteration/sanscript';
 import { interfaceLanguage, regional, speechLocale } from './voice-languages.mjs';
-export { speechLocale };
 
 /** @param {string} language */
 export function retryReply(language) {
