@@ -1,9 +1,27 @@
 import { languageById } from './voice-languages.mjs';
+/** @import { NinadaVoice } from 'ninada' */
+/** @import { VoiceProgress } from './types.ts' */
+/** @typedef {{ engine: NinadaVoice, cached: boolean }} LoadedVoice */
 
 const revision = '25143ee2842dd7bd9e2955b94797d43590ca676e';
 const cacheName = 'rakt-khoj-ninada-v5.1.2';
 const mirrored = new Set(['en', 'hi', 'kn', 'ml', 'sa', 'ta', 'te']);
-const sizes = { bn: 29279760, en: 29280152, gu: 29284464, hi: 29283680, kn: 29276818, ml: 29279956, mr: 29288386, or: 29278584, pa: 29276818, sa: 29288386, ta: 29272114, te: 29281720 };
+/** @type {Record<string, number>} */
+const sizes = {
+  bn: 29279760,
+  en: 29280152,
+  gu: 29284464,
+  hi: 29283680,
+  kn: 29276818,
+  ml: 29279956,
+  mr: 29288386,
+  or: 29278584,
+  pa: 29276818,
+  sa: 29288386,
+  ta: 29272114,
+  te: 29281720,
+};
+/** @type {Record<string, string>} */
 const hashes = {
   bn: 'e37659535ad6c7313af0f896319f3c734a67405bb854289cd0b9fad168f27e89',
   en: 'ee8840fe000fed659ddf916f8a070f42b07a6a6c234e5d13209d53c025a95652',
@@ -18,6 +36,7 @@ const hashes = {
   ta: '81c9b6edd6fec9e6eeb6fd968101e6b2f540a3a5b62a933063cb7b29ac04c54a',
   te: 'c81240880ee02af0fcb584c68c670b3139f78688b33c09b8e459eced84381902',
 };
+/** @type {Record<string, [number, string]>} */
 const mobileModels = {
   bn: [22735138, '5d1f5072041c50a0b525f2c1b9565df8ae7d4ed76df5ed3509968bead61b7c0c'],
   en: [22735530, '078fb0d70d5d332f69c7986494a50e1a0fcf30a8a1a2fce02e3e02f1df3d47f6'],
@@ -33,12 +52,26 @@ const mobileModels = {
   te: [22737098, 'a63d1f24d0f4f4110959298c3819b63a0a85b0fa12f7fc46b3538d41afb126ab'],
 };
 
+/**
+ * @param {ArrayBuffer} bytes
+ * @param {number} size
+ * @param {string} hash SHA-256 in hex.
+ */
 async function verified(bytes, size, hash) {
   if (bytes.byteLength !== size) return false;
   const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('') === hash;
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('') === hash;
 }
 
+/**
+ * Downloads a Ninada voice model, or reads it from the cache, and checks its size and hash.
+ * @param {string} code The Ninada model code, such as hi.
+ * @param {AbortSignal} signal
+ * @param {(progress: VoiceProgress) => void} [progress]
+ * @param {number} [downloadTimeout] Milliseconds; by default it depends on the server.
+ * @param {boolean} [mobile] Use the smaller model built for phones.
+ * @returns {Promise<{ bytes: ArrayBuffer, cached: boolean }>}
+ */
 export async function getWeights(code, signal, progress = () => {}, downloadTimeout, mobile = false) {
   const dir = mobile ? 'onnx_mobile' : 'onnx';
   const [total, hash] = mobile ? mobileModels[code] : [sizes[code], hashes[code]];
@@ -61,6 +94,7 @@ export async function getWeights(code, signal, progress = () => {}, downloadTime
       const timeout = downloadTimeout ?? (url === pinned ? 65000 : 24000);
       const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]) });
       if (!response.ok) continue;
+      if (!response.body) continue;
       const reader = response.body.getReader();
       const chunks = [];
       let loaded = 0;
@@ -81,7 +115,7 @@ export async function getWeights(code, signal, progress = () => {}, downloadTime
       }
       const bytes = await new Blob(chunks).arrayBuffer();
       progress({ stage: 'prepare' });
-      if (!await verified(bytes, total, hash)) continue;
+      if (!(await verified(bytes, total, hash))) continue;
       let cached = false;
       try {
         if (cache) {
@@ -97,10 +131,17 @@ export async function getWeights(code, signal, progress = () => {}, downloadTime
   throw new Error('The voice model download could not be verified or completed.');
 }
 
+/**
+ * @param {string} language A language with a Ninada model.
+ * @param {AbortSignal} signal
+ * @param {(progress: VoiceProgress) => void} progress
+ * @returns {Promise<LoadedVoice>}
+ */
 export async function loadVoice(language, signal, progress) {
-  const code = languageById[language].model;
+  const code = /** @type {string} */ (languageById[language].model);
   const [{ default: ninada }, { ort, wasmPaths }, { bytes, cached }] = await Promise.all([
-    import('ninada'), import('./voice-runtime.mjs'),
+    import('ninada'),
+    import('./voice-runtime.ts'),
     getWeights(code, signal, progress, undefined, true).catch(() => {
       signal.throwIfAborted();
       return getWeights(code, signal, progress);

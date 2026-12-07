@@ -18,17 +18,30 @@ function serviceWorker(): Plugin {
         if (item?.type === 'chunk') item.imports.forEach(add);
       };
       for (const [name, item] of Object.entries(bundle)) {
-        if (item.type === 'chunk' ? item.isEntry || name.includes('stock-source')
-          : name.endsWith('.css') || /inter-tight-latin-(ext-)?wght-normal/.test(name)) add(name);
+        if (
+          item.type === 'chunk'
+            ? item.isEntry || name.includes('stock-source')
+            : name.endsWith('.css') || /inter-tight-latin-(ext-)?wght-normal/.test(name)
+        )
+          add(name);
       }
-      const shell = ['/index.html', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png',
-        ...[...files].sort().map(name => `/${name}`)];
+      const shell = [
+        '/index.html',
+        '/manifest.webmanifest',
+        '/icons/icon.svg',
+        '/icons/icon-192.png',
+        ...[...files].sort().map((name) => `/${name}`),
+      ];
       const template = readFileSync('src/service-worker.js', 'utf8');
       const version = createHash('sha256')
-        .update(JSON.stringify(shell) + template + readFileSync('index.html') + readFileSync('public/manifest.webmanifest'))
-        .digest('hex').slice(0, 12);
+        .update(
+          JSON.stringify(shell) + template + readFileSync('index.html') + readFileSync('public/manifest.webmanifest'),
+        )
+        .digest('hex')
+        .slice(0, 12);
       this.emitFile({
-        type: 'asset', fileName: 'sw.js',
+        type: 'asset',
+        fileName: 'sw.js',
         source: template.replace('__VERSION__', version).replace('__SHELL__', JSON.stringify(shell)),
       });
     },
