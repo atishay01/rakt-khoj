@@ -3,5 +3,6 @@ services:
     name: rakt-khoj
     runtime: docker
     plan: free
-    region: singapore
+    # Not Singapore: a service there could not reach e-RaktKosh.
+    region: oregon
     healthCheckPath: /api/health
