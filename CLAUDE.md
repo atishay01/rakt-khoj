@@ -58,6 +58,38 @@ Rules that are easy to break:
 - e-RaktKosh endpoints are unofficial public endpoints and can change without notice; code must degrade to a clear message instead of throwing.
 - Git: `origin` is another account's repo (karn8). The owner's repo is the `mine` remote (atishay01/rakt-khoj). Do not push, commit or open PRs unless asked.
 
-## Known open work
+## Project status (December 2026)
 
-Sentry or other error reporting is not set up (it would add a server dependency), and Groq has no circuit breaker. Results cannot be sorted by distance because e-RaktKosh supplies no coordinates. Install and offline use have not been tried on a real phone. Phase 4 (split `main.jsx`, TypeScript, formatting, lint) is done; next is Phase 5 (logins, audit logs, public API, WhatsApp, admin). It is not verified that e-RaktKosh answers requests from Render or GitHub's servers. The Docker image and graceful shutdown were only verified by CI.
+The goal is to take this from a hackathon prototype to a production-grade public GitHub project. The owner prefers features first and polish later, and wants a finished product they can publish. The repo is private for now; making it public is not yet decided.
+
+Phases, each merged into `main` of atishay01/rakt-khoj by PR:
+
+1. Hardening, browser microphone input, all 22 scheduled languages plus Hinglish (PR #1).
+2. Reliability: server-first stock search with browser fallback, cache, retry, circuit breaker, daily canary, JSON logs (PRs #2, #4).
+3. Real users: installable offline app, saved results, low-data mode, call and directions buttons, accessibility tests, `npm run eval` (PR #3).
+4. Split `main.jsx` into components and hooks, TypeScript, ESLint, Prettier, GitHub Actions v7 (PR #6). Render region fix: PR #5.
+5. **Next, not started:** logins, audit logs, a public API, WhatsApp, an admin area.
+
+Before building Phase 5, explain the plan in simple words and get the owner's yes. Decisions it needs that are the owner's to make:
+
+- Logins: who logs in (blood centre staff, admins, the public?) and how (email link, phone OTP, Google). Anonymous search must keep working without an account.
+- Storage: the server is dependency-free with no database today. Accounts and audit logs need one; that choice (SQLite file, hosted Postgres, …) and Render's free tier (no persistent disk) must be settled first.
+- WhatsApp needs a provider account (Meta Cloud API, Twilio or similar), which has cost and verification steps.
+- Audit logs must still never hold dictation text, patient names or IDs (see the rules above).
+
+### Deployment
+
+- Live: https://rakt-khoj-1.onrender.com, a manually created free Render service in Oregon with `GROQ_API_KEY` set. It auto-deploys from `main`. Phase 4 was confirmed live there.
+- e-RaktKosh answers Render's US region and GitHub Actions, but not Render Singapore. The first Blueprint service (rakt-khoj-mzry, Singapore) is suspended. `rakt-khoj.onrender.com` belongs to someone else.
+- The canary runs on GitHub's servers, so it does not prove the deployed site can reach e-RaktKosh.
+- The free Groq key allows about 8,000 tokens a minute at about 1,300 per request: roughly 6 interpretations a minute across all visitors.
+
+### Known gaps
+
+- No error reporting (Sentry would add a server dependency). Groq has no circuit breaker.
+- Results cannot be sorted by distance: e-RaktKosh supplies no coordinates.
+- Install, offline use and real speech recognisers have not been tried on a real phone; tests use a fake recogniser.
+- `npm run eval`: the last full run had 3 known misses (Assamese "Jaipur" read as Joypur, Dogri "Jammu" read as the state only, the Sindhi word for units missed). It was not rerun after the last prompt change.
+- The 7 device-voice translations were written without native speakers (Sindhi, Dogri, Konkani and Maithili are the most doubtful). Bodo, Kashmiri, Manipuri and Santali are deliberately untranslated.
+- The browser test that checks Malayalam fits a 320px screen is occasionally flaky.
+- Docker and graceful shutdown are verified by CI and once locally (December 2026).
