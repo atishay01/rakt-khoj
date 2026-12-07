@@ -4,7 +4,7 @@ COPY package*.json ./
 RUN npm ci
 COPY index.html vite.config.ts ./
 COPY src ./src
-COPY server/domain.mjs server/catalog.json ./server/
+COPY server/domain.mjs server/stock-form.mjs server/catalog.json ./server/
 COPY public ./public
 RUN npm run build
 
