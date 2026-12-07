@@ -7,7 +7,9 @@ Independent prototype: not affiliated with e-RaktKosh. It is a lookup tool only 
 ## Commands
 
 - `npm run dev` runs Vite (UI) and the Node server (`--watch`) together.
-- `npm test` runs `node --test tests/*.test.mjs`. Everything is plain Node tests with no browser.
+- `npm test` runs `node --test tests/*.test.mjs`: plain Node tests with no browser or network.
+- `npm run test:browser` (after `npm run build`) drives `dist/` in headless Chrome/Edge with an axe check; CI runs it. Run it after any UI change.
+- `npm run eval [language ids]` checks the real model against `scripts/interpret-sentences.json`. It spends the owner's Groq quota, so run only what you need.
 - `npm run build` builds the UI into `dist/`. `npm start` serves `dist/` and the API on `PORT` (default 3000).
 - `npm run canary` checks the live e-RaktKosh endpoints (needs network; `.github/workflows/canary.yml` runs it daily).
 - `npm audit --omit=dev --audit-level=high` must stay clean; CI enforces it.
@@ -20,6 +22,8 @@ Independent prototype: not affiliated with e-RaktKosh. It is a lookup tool only 
 - `server/eraktkosh.mjs`: which endpoints answer each search, with cache lifetimes. `server/upstream.mjs`: cache, retry and circuit breaker. `server/log.mjs`: JSON line logs.
 - `server/stock-form.mjs`: stock form URL and parser, shared with the browser. Any server file imported by `src/` must be listed in the Dockerfile build stage (a test checks this).
 - `server/domain.mjs`, `server/catalog.json`: filters validated against the e-RaktKosh catalogue (location, blood group, component). `server/language.mjs`: normalises dictated place names. `server/groq-json.mjs`: Groq structured outputs.
+- `src/saved-results.mjs` (last results kept on the device, 24 h), `src/low-data.mjs`, `src/stock-fallback.mjs` (fresh server, then browser, then stale server).
+- `src/service-worker.js`: template that the plugin in `vite.config.ts` turns into `dist/sw.js`. It must never cache `/api/`.
 - `src/main.jsx`: the entire React UI. `src/stock-source.mjs`: browser-side stock lookup, used only when `/api/search` fails.
 - `src/voice-languages.mjs`: the language registry (see below). `src/replies.mjs`: spoken reply text. `src/ui-english.mjs` and `src/ui-translations.json`: interface strings.
 - `src/speech-input.mjs`, `src/use-speech-input.mjs`: browser microphone dictation. `src/device-voice.mjs`: device speech voice matching. `src/voice-*.mjs`, `src/ninada-player.mjs`: in-browser Ninada ONNX text-to-speech in a worker.
@@ -35,11 +39,12 @@ The registry in `src/voice-languages.mjs` has three tiers. Each entry has `id, l
 
 Rules that are easy to break:
 
-- `ui-english.mjs` is the source of truth for string keys (128). Every language in `ui-translations.json` needs every key with the same `{placeholders}`; `tests/ui-language.test.mjs` enforces this. Adding a key means adding it to every catalog.
+- `ui-english.mjs` is the source of truth for string keys (135). Every language in `ui-translations.json` needs every key with the same `{placeholders}`; `tests/ui-language.test.mjs` enforces this. Adding a key means adding it to every catalog.
 - Scripts that sanscript cannot transliterate (Arabic, Ol Chiki, Meitei) keep place names in Latin (`keepsLatin` in `src/replies.mjs`). Do not call sanscript with those schemes; it throws or garbles.
 - `<html dir>` is only `rtl` when a language is `rtl && translated` (currently Urdu). Use CSS logical properties, not left/right.
 - Device voice matching compares the full language subtag (`kok` must not match Korean `ko`).
-- Only the seven device-voice translations lack native review. Never present a translation as reviewed unless a native speaker signed it off, and keep the Beta labelling honest.
+- The nine strings added with offline and low-data support (`callNow` to `lowDataHelp`) have no native review in any language. Of the older strings, only the seven device-voice translations lack it. Never present a translation as reviewed unless a native speaker signed it off, and keep the Beta labelling honest.
+- Offline, stale and saved results must always be labelled as possibly out of date, on screen and when read aloud.
 
 ## Conventions and gotchas
 
@@ -52,4 +57,4 @@ Rules that are easy to break:
 
 ## Known open work
 
-Sentry or other error reporting is not set up (it would add a server dependency), and Groq calls have no retry or circuit breaker. It is not verified that e-RaktKosh answers requests from Render or GitHub's servers. The Docker image and graceful shutdown were only verified by CI.
+Sentry or other error reporting is not set up (it would add a server dependency), and Groq has no circuit breaker. Results cannot be sorted by distance because e-RaktKosh supplies no coordinates. Install and offline use have not been tried on a real phone. Next planned phase: split `main.jsx`, TypeScript, formatting and lint. It is not verified that e-RaktKosh answers requests from Render or GitHub's servers. The Docker image and graceful shutdown were only verified by CI.

@@ -36,3 +36,18 @@ test('Groq rate limits are surfaced without a second request', async () => {
   } }), { status: 429 });
   assert.equal(calls, 1);
 });
+
+test('a dropped connection or Groq server error is retried once', async () => {
+  for (const first of [() => { throw new TypeError('fetch failed'); }, () => Response.json({}, { status: 503 })]) {
+    let calls = 0;
+    const patch = await groqPatch({ ...options, retryDelay: 0, request: async () => ++calls === 1 ? first() : completion({ group: 'O+Ve' }) });
+    assert.deepEqual(patch, { group: 'O+Ve' });
+    assert.equal(calls, 2);
+  }
+  let calls = 0;
+  await assert.rejects(groqPatch({ ...options, retryDelay: 0, request: async () => {
+    calls += 1;
+    return Response.json({}, { status: 503 });
+  } }), { status: 502 });
+  assert.equal(calls, 2);
+});

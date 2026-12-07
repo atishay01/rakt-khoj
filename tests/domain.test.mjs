@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { normalizeDictation } from '../server/language.mjs';
 import { calendar, campDates, demoPlan, mergePlan, missingFields, normalizeDiscovery, normalizeRows, rollingCampDates, sourceParams, unclear, validatePlan } from '../server/domain.mjs';
 
 test('a missing component blocks search and voice corrections retain other filters', () => {
@@ -73,4 +74,12 @@ test('unspecified model fields preserve context while explicit removals require 
   assert.deepEqual(missingFields(mergePlan(revised, { group: unclear })), ['group']);
   assert.equal(mergePlan(revised, { state: 'Delhi' }).district, null);
   assert.equal(mergePlan(revised, { task: 'camps' }).district, 'Chandigarh');
+});
+
+test('a spoken blood group O is not read as the word "and" in Bengali, Assamese or Odia script', () => {
+  assert.match(normalizeDictation('দুই ইউনিট ও পজিটিভ রক্ত'), /ইউনিট O পজিটিভ/);
+  assert.match(normalizeDictation('ଓ ନେଗେଟିଭ୍ ଦରକାର'), /^O ନେଗେଟିଭ/);
+  // The same letter used as "and", or inside a word, is left alone.
+  assert.equal(normalizeDictation('রক্ত ও প্লাজমা'), 'রক্ত ও প্লাজমা');
+  assert.equal(normalizeDictation('যাও পজিটিভ'), 'যাও পজিটিভ');
 });

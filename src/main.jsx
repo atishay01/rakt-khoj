@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, Check, ChevronDown, CircleAlert, Clock3, Droplet,
-  Info, Languages, LoaderCircle, MapPin, Mic, Phone, RotateCcw, Search, Square, Volume2, VolumeX,
+  ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, Check, ChevronDown, CircleAlert, Clock3, Download, Droplet,
+  Info, Languages, LoaderCircle, MapPin, Mic, Navigation, Phone, RotateCcw, Search, Square, Volume2, VolumeX, WifiOff,
 } from 'lucide-react';
 import '@fontsource-variable/inter-tight';
 import '@fontsource/noto-sans-ol-chiki';
@@ -15,6 +15,9 @@ import { createVoicePlayer } from './ninada-player.mjs';
 import { uiText } from './ui-language.mjs';
 import { joinDraft } from './speech-input.mjs';
 import { useSpeechInput } from './use-speech-input.mjs';
+import { forgetResult, loadResult, saveResult } from './saved-results.mjs';
+import { initialLowData, rememberLowData } from './low-data.mjs';
+import { freshestStock } from './stock-fallback.mjs';
 
 const voicePreference = 'rakt-khoj.voice-language';
 function savedLanguage() {
@@ -24,7 +27,7 @@ function savedLanguage() {
   } catch { return null; }
 }
 
-function VoicePicker({ open, current, choose, dismiss, t }) {
+function VoicePicker({ open, current, choose, dismiss, lowData, setLowData, t }) {
   const dialog = useRef(null);
   useEffect(() => {
     const element = dialog.current;
@@ -35,6 +38,10 @@ function VoicePicker({ open, current, choose, dismiss, t }) {
     onCancel={event => { event.preventDefault(); if (current) dismiss(); }}>
     <h2 id="voice-title">{t('chooseLanguage')}</h2>
     <p className="muted">{t('languageHelp')}</p>
+    <label className="low-data">
+      <input type="checkbox" checked={lowData} onChange={event => setLowData(event.target.checked)} />
+      <span><strong>{t('lowData')}</strong><span className="small muted">{t('lowDataHelp')}</span></span>
+    </label>
     <div className="voice-grid">
       {voiceLanguages.map(option => <button type="button" className="voice-option" key={option.id}
         aria-pressed={current === option.id} onClick={() => choose(option.id)}>
@@ -46,7 +53,7 @@ function VoicePicker({ open, current, choose, dismiss, t }) {
   </dialog>;
 }
 
-function VoiceDownload({ open, progress, dismiss, t }) {
+function VoiceDownload({ open, progress, dismiss, setLowData, t }) {
   const dialog = useRef(null);
   useEffect(() => {
     if (open && !dialog.current.open) dialog.current.showModal();
@@ -64,7 +71,11 @@ function VoiceDownload({ open, progress, dismiss, t }) {
         {fraction !== null && <strong> {Math.round(fraction * 100)}%</strong>}</p>
       <progress aria-label={t('download')} max="1" value={complete ? 1 : fraction ?? undefined} />
     </div>
-    <button className="secondary" type="button" onClick={dismiss}>{t('continue')}</button>
+    <div className="dialog-actions">
+      <button className="secondary" type="button" onClick={dismiss}>{t('continue')}</button>
+      <button className="text-button" type="button" onClick={() => setLowData(true)}>{t('lowData')}</button>
+    </div>
+    <p className="small muted">{t('lowDataHelp')}</p>
   </dialog>;
 }
 
@@ -131,6 +142,21 @@ function RequestCard({ plan, missing, demo, busy, search, replay, t, language })
   </section>;
 }
 
+// Calling is the point of a result, so it is the largest control on the card.
+// Directions open the visitor's maps app, which works out the distance without this app seeing their location.
+function ContactActions({ name, phone, place, t }) {
+  return <div className="contact-actions">
+    {phone && <a className="call" href={'tel:' + phone.replace(/[^\d+]/g, '')}>
+      <Phone size={20} aria-hidden="true" />
+      <span className="call-text"><span>{t('callNow')}</span> <bdi dir="ltr">{phone}</bdi></span>
+      <span className="sr-only">, {name}</span>
+    </a>}
+    {place && <a className="directions" href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place)} target="_blank" rel="noreferrer">
+      <Navigation size={16} aria-hidden="true" />{t('directions')}<span className="sr-only">, {name}</span>
+    </a>}
+  </div>;
+}
+
 function CentreCard({ centre, demo, units, t, language }) {
   const stock = centre.stock === null ? t('unknownStock') : centre.stock === 0 ? t('noStock') : null;
   const warnings = centre.warnings.flatMap(warning => {
@@ -141,7 +167,7 @@ function CentreCard({ centre, demo, units, t, language }) {
   return <article className="centre">
     <div className="centre-main">
       <p className="small muted category">{centre.category}</p>
-      <h3>{centre.name}</h3>
+      <h2>{centre.name}</h2>
       <p className="address"><MapPin size={16} aria-hidden="true" />{centre.address}</p>
       <p className="stamp"><Clock3 size={16} aria-hidden="true" />{centre.updatedAt ? `${formatTime(centre.updatedAt, language)} IST · ${t(centre.freshness)}` : t('noReportTime')}</p>
       {warnings.length > 0 && <ul className="issues">{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
@@ -149,28 +175,28 @@ function CentreCard({ centre, demo, units, t, language }) {
     <div className="centre-stock">
       {stock ? <strong>{stock}</strong> : <span className="stock-count"><strong>{centre.stock}</strong>{t(centre.stock === 1 ? 'reportedUnit' : 'reportedUnits')}</span>}
       {centre.stock > 0 && units && centre.stock < units && <p className="small muted">{t('below')}</p>}
-      {!demo && centre.phone && !centre.suspicious && <a className="call" href={'tel:' + centre.phone.replace(/[^\d+]/g, '')} aria-label={t('call', { name: centre.name, phone: centre.phone })}>
-        <Phone size={16} aria-hidden="true" /><span>{centre.phone}</span>
-      </a>}
+      {!demo && !centre.suspicious && <ContactActions name={centre.name} phone={centre.phone} t={t}
+        place={centre.address === 'Address not supplied' ? null : `${centre.name}, ${centre.address}`} />}
     </div>
   </article>;
 }
 
 function DiscoveryCard({ centre, plan, demo, t, language }) {
+  const spot = plan.task === 'camps' ? centre.venue : centre.name;
+  const place = spot && [spot, plan.district, plan.state].filter(Boolean).join(', ');
   return <article className="centre">
-    <div className="centre-heading"><h3>{centre.name}</h3></div>
+    <div className="centre-heading"><h2>{centre.name}</h2></div>
     {plan.task === 'camps' ? <>
       <p className="stamp"><CalendarDays size={16} aria-hidden="true" />{formatDate(centre.date, language)}{centre.time && ` · ${centre.time} IST`}</p>
       {centre.venue && <p className="address"><MapPin size={16} aria-hidden="true" />{centre.venue}</p>}
       {centre.host && <p className="small muted">{t('centre')} · {centre.host}</p>}
     </> : <p className="address"><MapPin size={16} aria-hidden="true" />{locationLabel(plan)}</p>}
-    {!demo && (centre.phone
-      ? <a className="call" href={'tel:' + centre.phone.replace(/[^\d+]/g, '')}><Phone size={16} />{centre.phone}</a>
-      : <p className="small muted">{t('noPhone')}</p>)}
+    {!demo && !centre.phone && <p className="small muted">{t('noPhone')}</p>}
+    {!demo && <ContactActions name={centre.name} phone={centre.phone} place={place} t={t} />}
   </article>;
 }
 
-function Results({ result, replay, t, language }) {
+function Results({ result, replay, forget, t, language }) {
   if (!result) return null;
   const demo = result.source === 'demo';
   const { plan, centres } = result;
@@ -192,6 +218,9 @@ function Results({ result, replay, t, language }) {
       <Info size={18} aria-hidden="true" />
       <div>{notice}{!demo && <> <a href={official[plan.task]} target="_blank" rel="noreferrer">{t('viewSource')}</a>.</>}</div>
     </div>}
+    {(result.stale || result.saved) && <div className="result-note stale-note" role="status">
+      <CircleAlert size={18} aria-hidden="true" /><div>{t('savedNote')}</div>
+    </div>}
     <div className="result-meta"><strong>{t(centres.length === 1 ? 'listing' : 'listings', { count: centres.length })}</strong>
       {!demo && <span className="small muted">{t('retrieved', { time: formatTime(result.fetchedAt, language) })}</span>}
     </div>
@@ -200,6 +229,7 @@ function Results({ result, replay, t, language }) {
         ? <CentreCard key={centre.id + ':' + index} centre={centre} demo={demo} units={plan.units} t={t} language={language} />
         : <DiscoveryCard key={centre.id + ':' + index} centre={centre} demo={demo} plan={plan} t={t} language={language} />)}
     </div> : <p className="empty">{t(plan.task === 'camps' ? 'noCamps' : 'noCentres')}</p>}
+    {!demo && <button type="button" className="text-button" onClick={forget}>{t('forgetSaved')}</button>}
   </section>;
 }
 
@@ -224,6 +254,10 @@ function App() {
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [screen, setScreen] = useState('search');
+  const [lowData, setLowDataState] = useState(initialLowData);
+  const [online, setOnline] = useState(() => navigator.onLine !== false);
+  const [hasSaved, setHasSaved] = useState(() => Boolean(loadResult()));
+  const [installPrompt, setInstallPrompt] = useState(null);
   const input = useRef(null);
   const turnList = useRef(null);
   const lock = useRef(false);
@@ -258,6 +292,46 @@ function App() {
   }
 
   useEffect(() => () => clearTimeout(sendTimer.current), []);
+
+  useEffect(() => {
+    const connection = () => setOnline(navigator.onLine);
+    const offerInstall = event => { event.preventDefault(); setInstallPrompt(event); };
+    const installed = () => setInstallPrompt(null);
+    const listeners = [['online', connection], ['offline', connection], ['beforeinstallprompt', offerInstall], ['appinstalled', installed]];
+    listeners.forEach(([name, listener]) => window.addEventListener(name, listener));
+    return () => listeners.forEach(([name, listener]) => window.removeEventListener(name, listener));
+  }, []);
+
+  function setLowData(value) {
+    rememberLowData(value);
+    if (value) {
+      player.release();
+      setDownloadDismissed(true);
+    }
+    setLowDataState(value);
+  }
+
+  function install() {
+    installPrompt.prompt();
+    setInstallPrompt(null);
+  }
+
+  function openSaved() {
+    player.unlock();
+    const saved = loadResult();
+    setHasSaved(Boolean(saved));
+    if (!saved) return;
+    setResult(saved);
+    setScreen('results');
+  }
+
+  function forgetSaved() {
+    window.speechSynthesis?.cancel();
+    forgetResult();
+    setHasSaved(false);
+    setResult(null);
+    backToSearch();
+  }
 
   // Words spoken into the microphone are added after anything already typed.
   const dictationBase = useRef('');
@@ -298,7 +372,7 @@ function App() {
 
   useEffect(() => {
     if (!chosenLanguage) return;
-    if (!languageById[chosenLanguage].model) { setVoiceState('device'); return; }
+    if (lowData || !languageById[chosenLanguage].model) { setVoiceState('device'); return; }
     let active = true;
     setVoiceState('loading');
     player.warm(chosenLanguage, progress => { if (active) setVoiceProgress(progress); }).then(({ cached }) => {
@@ -307,7 +381,7 @@ function App() {
       if (active) setVoiceState('failed');
     });
     return () => { active = false; };
-  }, [chosenLanguage, player, reloadVoice]);
+  }, [chosenLanguage, player, reloadVoice, lowData]);
 
   function chooseLanguage(id) {
     player.stop();
@@ -315,7 +389,7 @@ function App() {
     setAudioNotice('');
     setError('');
     if (id !== chosenLanguage) {
-      const downloads = Boolean(languageById[id].model);
+      const downloads = Boolean(languageById[id].model) && !lowData;
       setVoiceState(downloads ? 'loading' : 'device');
       setVoiceProgress({ stage: 'download' });
       setDownloadDismissed(!downloads);
@@ -341,7 +415,7 @@ function App() {
     const voice = pickVoice(voices, option.voices);
     synthesis.cancel();
     if (voices.length && !voice && replyLanguage !== 'en') {
-      setAudioNotice(t(option.model ? 'noVoice' : 'audioUnavailable'));
+      setAudioNotice(t(option.model && !lowData ? 'noVoice' : 'audioUnavailable'));
       return;
     }
     const message = new SpeechSynthesisUtterance(value);
@@ -357,7 +431,7 @@ function App() {
   function speak(value, replyLanguage = language, field, { review = false, replay = false } = {}) {
     mic.abort();
     setAudioNotice('');
-    if (!languageById[replyLanguage]?.model || (voiceState === 'failed' && !field)) { deviceSpeech(value, replyLanguage); return; }
+    if (lowData || !languageById[replyLanguage]?.model || (voiceState === 'failed' && !field)) { deviceSpeech(value, replyLanguage); return; }
     const cue = review ? normalizeVoiceText(confirmationCue(replyLanguage), replyLanguage) : undefined;
     player.speak(normalizeVoiceText(value, replyLanguage), replyLanguage, field, { cue, replay }).catch(() => deviceSpeech(value, replyLanguage));
   }
@@ -384,7 +458,8 @@ function App() {
     setBusy(action);
     try { await task(); }
     catch (e) {
-      const message = language === 'en' && e.message ? e.message : t(action === 'search' ? 'searchFailed' : 'requestFailed');
+      const message = !navigator.onLine ? t('offline')
+        : language === 'en' && e.message ? e.message : t(action === 'search' ? 'searchFailed' : 'requestFailed');
       setError(message);
       if (spokenReplies) speak(retryReply(replyLanguage), replyLanguage, 'retry');
     }
@@ -406,9 +481,10 @@ function App() {
     player.unlock();
     if (plan) speak(readRequest(plan, missing, language), language, missing[0], { review: !missing.length, replay: true });
   }
+  const spokenResults = value => (value.stale || value.saved ? `${t('savedNote')} ` : '') + readResults(value, language);
   function replayResults() {
     player.unlock();
-    if (result) speak(readResults(result, language), language, undefined, { replay: true });
+    if (result) speak(spokenResults(result), language, undefined, { replay: true });
   }
 
   async function submit(event) {
@@ -463,13 +539,12 @@ function App() {
     player.unlock();
     player.stop();
     await run('search', async () => {
-      // If our server cannot get live stock, the browser asks e-RaktKosh itself.
-      // The server's message is the one shown when both fail.
       const next = !demo && plan.task === 'stock'
-        ? await post('search', { plan, demo }, 12000).catch(error => import('./stock-source.mjs')
-          .then(({ searchPublicStock }) => searchPublicStock(plan))
-          .catch(() => { throw error; }))
+        ? await freshestStock(
+          () => post('search', { plan, demo }, 12000),
+          () => import('./stock-source.mjs').then(({ searchPublicStock }) => searchPublicStock(plan)))
         : await post('search', { plan, demo });
+      if (saveResult(next)) setHasSaved(true);
       setResult(next);
       setScreen('results');
     });
@@ -483,7 +558,7 @@ function App() {
     let playbackFrame;
     const paint = requestAnimationFrame(() => {
       playbackFrame = requestAnimationFrame(() => {
-        if (spokenReplies) speak(readResults(result, language));
+        if (spokenReplies) speak(spokenResults(result));
       });
     });
     return () => { cancelAnimationFrame(paint); cancelAnimationFrame(playbackFrame); };
@@ -500,16 +575,17 @@ function App() {
   }
 
   return <>
-    <VoicePicker open={!chosenLanguage || pickerOpen} current={chosenLanguage} choose={chooseLanguage} dismiss={() => setPickerOpen(false)} t={t} />
+    <VoicePicker open={!chosenLanguage || pickerOpen} current={chosenLanguage} choose={chooseLanguage} dismiss={() => setPickerOpen(false)}
+      lowData={lowData} setLowData={setLowData} t={t} />
     <VoiceDownload open={!!chosenLanguage && !pickerOpen && voiceState === 'loading' && !downloadDismissed}
-      progress={voiceProgress} dismiss={() => setDownloadDismissed(true)} t={t} />
+      progress={voiceProgress} dismiss={() => setDownloadDismissed(true)} setLowData={setLowData} t={t} />
     <header className="topbar"><div className="top-inner">
       <a className="brand" href="/"><span className="brand-icon"><Droplet size={21} aria-hidden="true" /></span>Rakt Khoj</a>
       <div className="toolbar-actions" role="group" aria-label={t('voiceSettings')}>
         <button type="button" className="reset language-button" disabled={!!busy} aria-label={`${t('changeLanguage')}, ${languageById[language].label}`} onClick={() => { cancelAutoSend(); mic.abort(); setPickerOpen(true); }}>
           <Languages size={18} aria-hidden="true" /> {languageById[language].label}<ChevronDown size={16} aria-hidden="true" />
         </button>
-        <button type="button" className="reset audio-toggle" aria-label={t('spokenReplies')} title={t(spokenReplies ? 'mute' : 'unmute')} aria-pressed={spokenReplies} onClick={() => {
+        <button type="button" className="reset audio-toggle" aria-label={t(spokenReplies ? 'audioOn' : 'audioOff')} title={t(spokenReplies ? 'mute' : 'unmute')} onClick={() => {
           if (spokenReplies) player.stop();
           else player.unlock();
           setSpokenReplies(!spokenReplies);
@@ -517,11 +593,12 @@ function App() {
       </div>
     </div></header>
     <main>
+      {!online && <div className="key-note offline-note" role="status"><WifiOff size={18} aria-hidden="true" /><span>{t('offline')}</span></div>}
       {screen === 'results' && result ? <div className="results-screen">
         <div className="results-nav">
           <button type="button" className="secondary" onClick={backToSearch}><ArrowLeft size={17} aria-hidden="true" /> {t('back')}</button>
         </div>
-        <Results result={result} replay={replayResults} t={t} language={language} />
+        <Results result={result} replay={replayResults} forget={forgetSaved} t={t} language={language} />
         {audioNotice && <div className="error" role="status">{audioNotice}</div>}
       </div> : <>
       <section className="intro" aria-labelledby="page-title">
@@ -531,6 +608,9 @@ function App() {
           ? <p className="beta-note small"><Info size={16} aria-hidden="true" /><span>{t('betaNote')} <span lang="en">{uiText('en')('betaNote')}</span></span></p>
           : <p className="beta-note small" lang="en"><Info size={16} aria-hidden="true" />The screen and replies for this language are in English for now. You can still speak or type your request in {languageById[language].name}. Confirm important details with the blood centre.</p>)}
       </section>
+      {!demo && !result && hasSaved && <button type="button" className="secondary view-saved" onClick={openSaved}>
+        <Clock3 size={17} aria-hidden="true" /> {t('viewSaved')}
+      </button>}
       <div className="toolbar">
         <div className="modes" role="group" aria-label={t('mode')}>
           <button type="button" aria-pressed={!demo} disabled={!!busy} onClick={() => demo && reset('live')}>{t('live')}</button>
@@ -624,9 +704,16 @@ function App() {
       </div>
       {result && <button type="button" className="secondary view-previous" onClick={() => setScreen('results')}>{t('viewResults')} <ArrowRight size={16} aria-hidden="true" /></button>}
       </>}
-      <footer><span>{t('prototype')}</span><a href={portal} target="_blank" rel="noreferrer">{t('official')} <ArrowUpRight size={16} aria-hidden="true" /></a></footer>
+      <footer><span>{t('prototype')}</span>
+        {installPrompt && <button type="button" className="text-button" onClick={install}><Download size={16} aria-hidden="true" /> {t('install')}</button>}
+        <a href={portal} target="_blank" rel="noreferrer">{t('official')} <ArrowUpRight size={16} aria-hidden="true" /></a></footer>
     </main>
   </>;
 }
 
 createRoot(document.getElementById('root')).render(<App />);
+
+// The service worker lets the installed app open without a connection. Vite's dev server does not build it.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}

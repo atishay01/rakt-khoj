@@ -9,15 +9,26 @@ function validPatch(value, properties) {
   });
 }
 
-export async function groqPatch({ model, messages, properties, key, request = fetch }) {
+export async function groqPatch({ model, messages, properties, key, request = fetch, retryDelay = 500 }) {
   const signal = AbortSignal.timeout(25000);
+  // One more try for a dropped connection or a Groq server error. Rate limits and timeouts are not retried.
+  async function send(options) {
+    try {
+      const response = await request('https://api.groq.com/openai/v1/chat/completions', options);
+      if (response.status < 500) return response;
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+    await new Promise(done => setTimeout(done, retryDelay));
+    return request('https://api.groq.com/openai/v1/chat/completions', options);
+  }
   const schema = { type: 'object', properties, required: Object.keys(properties), additionalProperties: false };
   const jsonInstruction = `Return one JSON object obeying this schema: ${JSON.stringify(schema)}. Include every required key. Use null for fields that did not change.`;
   const fallbackMessages = messages[0]?.role === 'system' ? [
     { ...messages[0], content: `${messages[0].content}\n${jsonInstruction}` }, ...messages.slice(1),
   ] : [{ role: 'system', content: jsonInstruction }, ...messages];
   for (const strict of [true, false]) {
-    const response = await request('https://api.groq.com/openai/v1/chat/completions', {
+    const response = await send({
       method: 'POST', signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify({
