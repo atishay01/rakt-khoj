@@ -91,6 +91,11 @@ export function createUpstream({
       }
       return pending.get(source.url);
     },
+    // The last good answer, for use only after a fresh one could not be fetched.
+    stale(source) {
+      const entry = cache.get(source.url);
+      return entry && now() - entry.fetchedAt <= source.maxStale ? entry : null;
+    },
     // Based on real traffic only. 'unknown' means nobody has asked since the server started.
     status(names) {
       return Object.fromEntries(names.map(name => {
