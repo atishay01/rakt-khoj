@@ -1,10 +1,13 @@
 // Drives the built app in headless Chrome. Run `npm run build` first, then `npm run test:browser`.
 // e-RaktKosh and the model are faked, so no network or key is needed.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import test, { after, before, describe } from 'node:test';
 import { createApp } from '../../server/app.mjs';
 import { createUpstream } from '../../server/upstream.mjs';
+import { localDatabase, prepared } from '../../server/db.mjs';
 import { voiceLanguages } from '../../src/voice-languages.mjs';
 import { openChrome } from './chrome.mjs';
 
@@ -31,6 +34,7 @@ let plan = stockPlan;
 let externalRequests = [];
 let pageErrors = [];
 let preload;
+let db;
 
 async function eraktkosh(url) {
   if (sourceDown) return new Response('', { status: 404 });
@@ -115,13 +119,27 @@ async function accessibility(screen) {
 
 describe('the built app in a browser', () => {
   before(async () => {
+    // The admin page's requests must come from PUBLIC_URL, so the port is chosen first.
+    const port = await new Promise((done) => {
+      const probe = createServer().listen(0, '127.0.0.1', () => {
+        const { port } = probe.address();
+        probe.close(() => done(port));
+      });
+    });
+    base = `http://127.0.0.1:${port}`;
+    db = localDatabase();
     server = createApp({
-      env: {},
+      env: {
+        GOOGLE_CLIENT_ID: 'id',
+        GOOGLE_CLIENT_SECRET: 'secret',
+        ADMIN_EMAILS: 'admin@example.org',
+        PUBLIC_URL: base,
+      },
       log: () => {},
+      db,
       upstream: createUpstream({ request: eraktkosh, now: () => clock, retryDelay: 0, threshold: 1000 }),
     });
-    await new Promise((done) => server.listen(0, '127.0.0.1', done));
-    base = `http://127.0.0.1:${server.address().port}`;
+    await new Promise((done) => server.listen(port, '127.0.0.1', done));
     chrome = await openChrome();
     chrome.on(({ method, params }) => {
       if (method === 'Runtime.exceptionThrown') pageErrors.push(params.exceptionDetails.exception?.description);
@@ -316,6 +334,44 @@ describe('the built app in a browser', () => {
       await chrome.send('Emulation.clearDeviceMetricsOverride');
     }
     assert.deepEqual(wide, []);
+  });
+
+  test('the admin page offers sign-in, then issues and revokes a key', async () => {
+    const open = async (path, ready) => {
+      await chrome.send('Page.navigate', { url: `${base}${path}` });
+      await chrome.until(
+        `document.readyState === 'complete' && !!document.querySelector(${JSON.stringify(ready)})`,
+        ready,
+      );
+    };
+    await open('/admin/?error=not-allowed', '#sign-in-title');
+    assert.match(await text(), /not an admin of this site/);
+    assert.equal(await chrome.run("document.querySelector('a.button').getAttribute('href')"), '/api/auth/login');
+    await accessibility('admin sign-in');
+
+    // A session as Google sign-in would leave it, without going to Google.
+    const session = 'browser-test-session';
+    await prepared(db, { log: () => {} }).query('INSERT INTO sessions VALUES (?, ?, ?, ?)', [
+      createHash('sha256').update(session).digest('hex'),
+      'admin@example.org',
+      Date.now(),
+      Date.now() + 3600000,
+    ]);
+    await chrome.send('Network.setCookie', { name: 'rk_session', value: session, url: base });
+    await open('/admin/', '#api-keys-title');
+    await chrome.run("document.querySelector('.new-key input').focus()");
+    await chrome.send('Input.insertText', { text: 'Hospital app' });
+    await click('.new-key button');
+    await chrome.until("!!document.querySelector('.secret code')", 'the new key');
+    assert.match(await chrome.run("document.querySelector('.secret code').textContent"), /^rk_/);
+    await chrome.until("document.body.innerText.includes('Created')", 'the audit entry');
+    await accessibility('admin dashboard');
+
+    await chrome.run('window.confirm = () => true');
+    await click('#keys-title + .table button');
+    await chrome.until("document.body.innerText.includes('Revoked')", 'the revoked key');
+    await click('.who button');
+    await chrome.until("!!document.querySelector('#sign-in-title')", 'signing out');
   });
 
   test('once visited, the app opens without a connection and says so', async () => {

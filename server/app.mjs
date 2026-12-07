@@ -11,13 +11,9 @@ import {
   emptyPlan,
   validatePlan,
   missingFields,
-  normalizeRows,
   demoPlan,
-  demoRows,
   indiaDate,
   campDates,
-  normalizeDiscovery,
-  discoveryDemoRows,
   mergePlan,
   unclear,
   rollingCampDates,
@@ -25,50 +21,36 @@ import {
 } from './domain.mjs';
 import { normalizeDictation, replyLanguage } from './language.mjs';
 import { groqPatch } from './groq-json.mjs';
-import { sourceNames, sourcesFor } from './eraktkosh.mjs';
+import { sourceNames } from './eraktkosh.mjs';
 import { createUpstream } from './upstream.mjs';
 import { createLog } from './log.mjs';
+import { body, httpError, json } from './http.mjs';
+import { search } from './search.mjs';
+import { openDatabase, prepared } from './db.mjs';
+import { createAudit } from './audit.mjs';
+import { createApiKeys } from './api-keys.mjs';
+import { createAuth } from './auth.mjs';
+import { adminRoutes, createAdmin } from './admin.mjs';
+import { createPublicApi, publicRoutes } from './public-api.mjs';
 /** @import { IncomingMessage, ServerResponse, OutgoingHttpHeaders } from 'node:http' */
 /** @import { Stats } from 'node:fs' */
-/** @import { Interpretation, Listing, Plan, SearchResult } from '../src/types.ts' */
+/** @import { Interpretation, Plan } from '../src/types.ts' */
 /** @import { HttpError } from './groq-json.mjs' */
 /** @import { Log } from './log.mjs' */
 /** @import { Upstream } from './upstream.mjs' */
+/** @import { Database, Request } from './db.mjs' */
 
 const ROOT = resolve('dist');
 const brotli = promisify(brotliCompress);
 const gzipAsync = promisify(gzip);
-const apiRoutes = new Set(['/api/health', '/api/interpret', '/api/demo', '/api/search']);
-
-/**
- * @param {ServerResponse} res
- * @param {number} status
- * @param {unknown} data
- */
-function json(res, status, data) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(data));
-}
-
-/**
- * The request's JSON body. It comes from the visitor, so every field must be checked before use.
- * @param {IncomingMessage} req
- * @returns {Promise<any>}
- */
-async function body(req) {
-  let size = 0;
-  const chunks = [];
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > 100000) throw new Error('Request too large. Please use a shorter dictation.');
-    chunks.push(chunk);
-  }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString());
-  } catch {
-    throw new Error('Invalid request. Please retry.');
-  }
-}
+const apiRoutes = new Set([
+  '/api/health',
+  '/api/interpret',
+  '/api/demo',
+  '/api/search',
+  ...adminRoutes,
+  ...publicRoutes,
+]);
 
 // With TRUST_PROXY_HOPS=N the client is the Nth address from the right of X-Forwarded-For,
 // the one our own proxies appended. Addresses further left can be forged by the caller.
@@ -139,9 +121,7 @@ function interpretation(plan, reasoning, language = 'en') {
  */
 async function reason(text, current, previousLanguage, { key, model }) {
   if (!key) {
-    const error = /** @type {HttpError} */ (new Error('Groq key is not set. Set GROQ_API_KEY or choose Try a demo.'));
-    error.status = 503;
-    throw error;
+    throw httpError(503, 'Groq key is not set. Set GROQ_API_KEY or choose Try a demo.');
   }
   const today = indiaDate();
   const rollingDates = rollingCampDates(text, today);
@@ -177,55 +157,6 @@ async function reason(text, current, previousLanguage, { key, model }) {
   return interpretation(mergePlan(current, parsed), 'groq', replyLanguage(text, parsed.language, previousLanguage));
 }
 
-/**
- * @param {Plan} plan
- * @param {boolean} demo
- * @param {Upstream} upstream
- * @returns {Promise<SearchResult>}
- */
-async function search(plan, demo, upstream) {
-  if (missingFields(plan).length) throw new Error('Please confirm the required search details.');
-  if (plan.task === 'camps') plan = { ...plan, ...campDates(plan) };
-  /**
-   * @param {'live' | 'demo'} source
-   * @param {number} fetchedAt
-   * @param {Listing[]} centres
-   * @returns {SearchResult}
-   */
-  const result = (source, fetchedAt, centres) => ({
-    source,
-    fetchedAt: new Date(fetchedAt).toISOString(),
-    plan,
-    centres,
-  });
-
-  if (demo) {
-    return result(
-      'demo',
-      Date.now(),
-      plan.task === 'stock'
-        ? normalizeRows(demoRows(/** @type {string} */ (plan.component)), plan)
-        : normalizeDiscovery(discoveryDemoRows(plan), plan),
-    );
-  }
-
-  let failure;
-  for (const source of sourcesFor(plan)) {
-    try {
-      const { data, fetchedAt } = await upstream.get(source);
-      return result('live', fetchedAt, source.centres(data, Date.now()));
-    } catch (error) {
-      failure = error;
-    }
-  }
-  // Every endpoint failed. An older answer, labelled as such, is more use than an error.
-  for (const source of sourcesFor(plan)) {
-    const old = upstream.stale(source);
-    if (old) return { ...result('live', old.fetchedAt, source.centres(old.data, Date.now())), stale: true };
-  }
-  throw failure;
-}
-
 /** @type {Record<string, string>} */
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -245,9 +176,14 @@ const assetsDir = resolve(ROOT, 'assets') + sep;
 /** @type {Map<string, Buffer>} */
 const compressed = new Map();
 
-/** @param {string} path */
+/**
+ * A file, or a folder's index.html (the admin page is admin/index.html).
+ * @param {string} path
+ * @returns {Promise<{ path: string, info: Stats } | null>}
+ */
 async function readStatic(path) {
   const info = await stat(path).catch(() => null);
+  if (info?.isDirectory() && path !== ROOT) return readStatic(resolve(path, 'index.html'));
   return info?.isFile() ? { path, info } : null;
 }
 
@@ -310,11 +246,28 @@ async function serveStatic(req, res, url) {
  * @param {NodeJS.ProcessEnv} [options.env]
  * @param {Log} [options.log]
  * @param {Upstream} [options.upstream]
+ * @param {Request} [options.request] For Google sign-in and Turso; tests replace it.
+ * @param {Database} [options.db] Prepared here, so a fresh empty database will do.
  */
-export function createApp({ env = process.env, log = createLog(), upstream = createUpstream({ log }) } = {}) {
+export function createApp({
+  env = process.env,
+  log = createLog(),
+  upstream = createUpstream({ log }),
+  request = fetch,
+  db: database = openDatabase(env, { request }),
+} = {}) {
+  const db = prepared(database, { log });
   const trustedHops = Math.max(0, Number.parseInt(env.TRUST_PROXY_HOPS || '0', 10) || 0);
   const rateLimit = createRateLimit(trustedHops);
   const groq = { key: env.GROQ_API_KEY, model: env.GROQ_MODEL || 'openai/gpt-oss-120b' };
+  const audit = createAudit(db);
+  const apiKeys = createApiKeys(db);
+  const auth = createAuth({ env, db, audit, log, request });
+  const admin = createAdmin({ auth, apiKeys, audit, db, rateLimit });
+  const publicApi = createPublicApi({ apiKeys, upstream, rateLimit });
+  if (db.kind === 'memory' && auth.ready) {
+    log('warn', 'storage_in_memory', { hint: 'Set DATABASE_URL, or API keys and sessions are lost on restart.' });
+  }
 
   return http.createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -340,6 +293,12 @@ export function createApp({ env = process.env, log = createLog(), upstream = cre
             ms: Date.now() - started,
           }),
         );
+        // API calls are limited per key instead; calls without a working key are limited per visitor there.
+        if (url.pathname.startsWith('/api/v1/')) return await publicApi(req, res, url);
+        // Signed-in admins are not limited; everyone else is, there.
+        if (url.pathname.startsWith('/api/auth/') || url.pathname.startsWith('/api/admin/')) {
+          return await admin(req, res, url);
+        }
         if (rateLimit(req, res)) return;
         if (req.method === 'POST' && url.pathname === '/api/interpret') {
           const { text, current, language } = await body(req);

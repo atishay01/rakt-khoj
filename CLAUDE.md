@@ -28,6 +28,7 @@ Independent prototype: not affiliated with e-RaktKosh. It is a lookup tool only 
 - `src/main.tsx` only mounts the app. `src/App.tsx` holds the screen state and the actions (search, speak, reset); its parts are in `src/components/` and its hooks in `src/hooks/` (`use-voice.ts` spoken replies and voice download, `use-auto-send.ts`, `use-browser-status.ts`, `use-modal-dialog.ts`). `src/api.ts` calls the server. `src/types.ts` holds the shared shapes (`Plan`, `SearchResult`, …) for both browser and server. `src/stock-source.mjs`: browser-side stock lookup, used only when `/api/search` fails.
 - `src/voice-languages.mjs`: the language registry (see below). `src/replies.mjs`: spoken reply text. `src/ui-english.mjs` and `src/ui-translations.json`: interface strings.
 - `src/speech-input.mjs`, `src/hooks/use-speech-input.ts`: browser microphone dictation. `src/device-voice.mjs`: device speech voice matching. `src/voice-engine.mjs`, `src/voice-worker.ts`, `src/voice-runtime.ts`, `src/ninada-player.ts`: in-browser Ninada ONNX text-to-speech in a worker.
+- Admin and API (Phase 5): `server/db.mjs` (storage: Turso over HTTPS, a `node:sqlite` file or memory, chosen by `DATABASE_URL`; schema and clean-up in `prepared()`), `server/auth.mjs` (Google sign-in with PKCE, sessions, `ADMIN_EMAILS` allowlist, same-origin check), `server/api-keys.mjs` (hashed keys, per-key daily and minute limits), `server/audit.mjs`, `server/admin.mjs` (`/api/auth/*`, `/api/admin/*`), `server/public-api.mjs` and `server/openapi.json` (`GET /api/v1/*`), `server/search.mjs` (search shared by the app and the API), `server/http.mjs` (helpers). The admin page is a second Vite entry: `admin/index.html` and `src/admin/`, served at `/admin/` and kept out of the service worker's offline cache.
 - `render.yaml`, `Dockerfile`, `docker-compose.yml`: Render/Docker deployment. `.github/workflows/ci.yml`: tests, build, audit, Docker build and health check.
 
 ## Language system (read before touching it)
@@ -68,14 +69,36 @@ Phases, each merged into `main` of atishay01/rakt-khoj by PR:
 2. Reliability: server-first stock search with browser fallback, cache, retry, circuit breaker, daily canary, JSON logs (PRs #2, #4).
 3. Real users: installable offline app, saved results, low-data mode, call and directions buttons, accessibility tests, `npm run eval` (PR #3).
 4. Split `main.jsx` into components and hooks, TypeScript, ESLint, Prettier, GitHub Actions v7 (PR #6). Render region fix: PR #5.
-5. **Next, not started:** logins, audit logs, a public API, WhatsApp, an admin area.
+5. Admin area, Google sign-in, audit log, public API (branch `atishay/phase-5`, not yet merged as of 7 December 2026).
 
-Before building Phase 5, explain the plan in simple words and get the owner's yes. Decisions it needs that are the owner's to make:
+Phase 5 decisions the owner made (December 2026):
 
-- Logins: who logs in (blood centre staff, admins, the public?) and how (email link, phone OTP, Google). Anonymous search must keep working without an account.
-- Storage: the server is dependency-free with no database today. Accounts and audit logs need one; that choice (SQLite file, hosted Postgres, …) and Render's free tier (no persistent disk) must be settled first.
-- WhatsApp needs a provider account (Meta Cloud API, Twilio or similar), which has cost and verification steps.
-- Audit logs must still never hold dictation text, patient names or IDs (see the rules above).
+- Storage: Turso free tier (hosted SQLite reached with `fetch`, so the server stays dependency-free). Local dev and tests use `node:sqlite`.
+- Logins: admins only, by Google sign-in, allowed by `ADMIN_EMAILS`. No public or blood-centre accounts. Anonymous search is unchanged.
+- Public API: structured search only (stock, centres, camps, catalogue). It must never call Groq.
+- WhatsApp: skipped for now. If picked up later, it needs a Meta Cloud API account.
+- The audit log and API usage never hold dictation, search filters, visitor addresses, patient details or key secrets; keys are stored as SHA-256 hashes and only accepted in headers.
+- Going live needs the owner to create the Turso database and Google OAuth client and set the six variables in the Render dashboard (README: Admin area). Until then `/admin/` shows the setup steps.
+
+### Next session: put Phase 5 live (start here)
+
+State on 7 December 2026: all Phase 5 code is on local branch `atishay/phase-5`, **uncommitted** (no commit, no push, no PR yet). `npm run check` (59 tests) and `npm run test:browser` (11 tests) pass, and the Docker image builds. Check `git status` first: the work exists only in this folder, so do not switch branches with `git switch -f`, stash or reset it away.
+
+The owner will bring these inputs (they asked to supply them in the next session, not before):
+
+1. A Turso database (US region, near Render's Oregon): its `libsql://…` URL and an auth token.
+2. A Google OAuth client (type Web application): client ID and client secret. Its authorised redirect URIs must include `https://rakt-khoj-1.onrender.com/api/auth/callback` and, for local testing, `http://localhost:5173/api/auth/callback`.
+3. The admin Google address(es) for `ADMIN_EMAILS`.
+
+If the owner has not created them yet, walk them through it in simple steps (README: Admin area).
+
+Then, in order:
+
+1. Put the values in the local `.env` only (git-ignored): `DATABASE_URL`, `DATABASE_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAILS`, and `PUBLIC_URL=http://localhost:5173`. Never write the token or secret into CLAUDE.md, memory, commits, logs, URLs or chat summaries.
+2. `npm run dev`, open `http://localhost:5173/admin/`, sign in with Google, create a key, call `/api/v1/stock` with it, revoke it, and check the audit log. This is the **first test against real Turso and real Google**: until now both were faked in tests, so fix anything that differs (Turso's HTTP API: https://docs.turso.tech/sdk/http/reference). Vite listens on 127.0.0.1; if `localhost` does not load, use `127.0.0.1:5173` for both `PUBLIC_URL` and the Google redirect URI.
+3. Run `npm run check`, `npm run build` and `npm run test:browser`. Ask the owner before committing; suggested split: (a) storage, sign-in, audit log and admin page, (b) public API. Push to `mine`, open a PR, merge only when asked.
+4. After merge, the owner sets the six variables in the Render dashboard of rakt-khoj-1 (`PUBLIC_URL=https://rakt-khoj-1.onrender.com`). Verify live: sign-in, create a key, an API call, and that keys survive a restart or redeploy (proves Turso, not memory, is in use: the admin page shows Storage).
+5. Update this section and the phase list once Phase 5 is live.
 
 ### Deployment
 
