@@ -1,0 +1,22 @@
+name: e-RaktKosh canary
+
+# A failed run means e-RaktKosh is down, changed its responses, or does not answer GitHub's servers.
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # The canary has no dependencies, so there is nothing to install.
+      - run: node scripts/canary.mjs

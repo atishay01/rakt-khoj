@@ -81,12 +81,12 @@ const formatTime = (value, language) => new Intl.DateTimeFormat(speechLocale(lan
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
 }).format(new Date(value));
 
-async function post(path, data) {
+async function post(path, data, timeout = 32000) {
   const response = await fetch('/api/' + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
-    signal: AbortSignal.timeout(32000),
+    signal: AbortSignal.timeout(timeout),
   });
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || 'The request failed. Please try again.');
@@ -463,10 +463,13 @@ function App() {
     player.unlock();
     player.stop();
     await run('search', async () => {
-      const searchServer = () => post('search', { plan, demo });
+      // If our server cannot get live stock, the browser asks e-RaktKosh itself.
+      // The server's message is the one shown when both fail.
       const next = !demo && plan.task === 'stock'
-        ? await import('./stock-source.mjs').then(({ searchPublicStock }) => searchPublicStock(plan)).catch(searchServer)
-        : await searchServer();
+        ? await post('search', { plan, demo }, 12000).catch(error => import('./stock-source.mjs')
+          .then(({ searchPublicStock }) => searchPublicStock(plan))
+          .catch(() => { throw error; }))
+        : await post('search', { plan, demo });
       setResult(next);
       setScreen('results');
     });

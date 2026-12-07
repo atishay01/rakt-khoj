@@ -14,6 +14,12 @@ const day = 86400000;
 export const indiaDate = (now = Date.now()) => new Date(now + 19800000).toISOString().slice(0, 10);
 export const addDays = (date, days) => new Date(Date.parse(date) + days * day).toISOString().slice(0, 10);
 
+// The model cannot reliably work out weekdays from a date, so it is given them.
+export const calendar = (today = indiaDate(), days = 14) => Array.from({ length: days }, (_, index) => {
+  const date = addDays(today, index);
+  return `${new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(date))} ${date}`;
+}).join(', ');
+
 export function rollingCampDates(text, today = indiaDate()) {
   const match = text.match(/\b(?:over |in |for )?(?:the )?next (\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) days?[.!?\s]*$/i);
   if (!match) return null;

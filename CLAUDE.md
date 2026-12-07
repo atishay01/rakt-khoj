@@ -1,0 +1,55 @@
+# Rakt Khoj
+
+Voice-first finder for blood stock, blood-centre contacts and donation camps in India. A visitor speaks or types a request in one of 24 language options, a Groq model turns it into a structured search, and the results come from the public e-RaktKosh portal. Replies can be spoken aloud.
+
+Independent prototype: not affiliated with e-RaktKosh. It is a lookup tool only and must never ask for or store patient names or IDs.
+
+## Commands
+
+- `npm run dev` runs Vite (UI) and the Node server (`--watch`) together.
+- `npm test` runs `node --test tests/*.test.mjs`. Everything is plain Node tests with no browser.
+- `npm run build` builds the UI into `dist/`. `npm start` serves `dist/` and the API on `PORT` (default 3000).
+- `npm run canary` checks the live e-RaktKosh endpoints (needs network; `.github/workflows/canary.yml` runs it daily).
+- `npm audit --omit=dev --audit-level=high` must stay clean; CI enforces it.
+- `node scripts/render-prompts.mjs en hi` regenerates the bundled Ninada prompt WAVs in `public/audio/prompts` for the languages given.
+- Needs Node 24 or newer. Without `GROQ_API_KEY` the app still works in demo mode.
+
+## Layout
+
+- `server/app.mjs`: `createApp()` on plain `http`. Routes: `GET /api/health`, `POST /api/interpret`, `/api/demo`, `/api/search`. It also does per-visitor rate limiting (`TRUST_PROXY_HOPS`) and brotli/gzip static serving. No framework, so keep it dependency-free. `server/index.mjs` is only the entry point (`.env`, listen, graceful shutdown).
+- `server/eraktkosh.mjs`: which endpoints answer each search, with cache lifetimes. `server/upstream.mjs`: cache, retry and circuit breaker. `server/log.mjs`: JSON line logs.
+- `server/stock-form.mjs`: stock form URL and parser, shared with the browser. Any server file imported by `src/` must be listed in the Dockerfile build stage (a test checks this).
+- `server/domain.mjs`, `server/catalog.json`: filters validated against the e-RaktKosh catalogue (location, blood group, component). `server/language.mjs`: normalises dictated place names. `server/groq-json.mjs`: Groq structured outputs.
+- `src/main.jsx`: the entire React UI. `src/stock-source.mjs`: browser-side stock lookup, used only when `/api/search` fails.
+- `src/voice-languages.mjs`: the language registry (see below). `src/replies.mjs`: spoken reply text. `src/ui-english.mjs` and `src/ui-translations.json`: interface strings.
+- `src/speech-input.mjs`, `src/use-speech-input.mjs`: browser microphone dictation. `src/device-voice.mjs`: device speech voice matching. `src/voice-*.mjs`, `src/ninada-player.mjs`: in-browser Ninada ONNX text-to-speech in a worker.
+- `render.yaml`, `Dockerfile`, `docker-compose.yml`: Render/Docker deployment. `.github/workflows/ci.yml`: tests, build, audit, Docker build and health check.
+
+## Language system (read before touching it)
+
+The registry in `src/voice-languages.mjs` has three tiers. Each entry has `id, label, name, model, locale, voices, rtl, beta, translated`:
+
+1. **Ninada-voiced** (12): has a `model`, translated, reviewed. Ninada only supports en, hi, bn, gu, kn, ml, mr, or, pa, ta, te, sa. Hinglish reuses the Hindi model.
+2. **Device-voice** (as, doi, kok, mai, ne, sd, ur): `model: null`, `translated: true`, `beta: true`. Spoken with the browser's own voice via `pickVoice`; if none exists the reply stays on screen. The `regional` profile block between `// generated:start` and `// generated:end` is generated data for these languages; edit it carefully, not by hand-patching one language.
+3. **Dictation-only** (brx, ks, mni, sat): `translated: false`. The interface falls back to English through `interfaceLanguage()`, so always use that and `interfaceLocale()` when picking UI text or `lang` attributes, never the raw language id.
+
+Rules that are easy to break:
+
+- `ui-english.mjs` is the source of truth for string keys (128). Every language in `ui-translations.json` needs every key with the same `{placeholders}`; `tests/ui-language.test.mjs` enforces this. Adding a key means adding it to every catalog.
+- Scripts that sanscript cannot transliterate (Arabic, Ol Chiki, Meitei) keep place names in Latin (`keepsLatin` in `src/replies.mjs`). Do not call sanscript with those schemes; it throws or garbles.
+- `<html dir>` is only `rtl` when a language is `rtl && translated` (currently Urdu). Use CSS logical properties, not left/right.
+- Device voice matching compares the full language subtag (`kok` must not match Korean `ko`).
+- Only the seven device-voice translations lack native review. Never present a translation as reviewed unless a native speaker signed it off, and keep the Beta labelling honest.
+
+## Conventions and gotchas
+
+- ES modules only, `.mjs` for logic, no TypeScript sources (`tsconfig.json` is for editor checking with `noEmit`).
+- Keep the server dependency-free and keep audio, patient data and API keys out of logs and URLs.
+- The microphone is always stopped when the app speaks, the user types, submits or leaves the screen. Preserve that when changing the mic hook.
+- `TRUST_PROXY_HOPS` is deliberately unset in `render.yaml` because Render's proxy hop count has not been verified. Setting it wrong lets visitors spoof their IP for rate limiting.
+- e-RaktKosh endpoints are unofficial public endpoints and can change without notice; code must degrade to a clear message instead of throwing.
+- Git: `origin` is another account's repo (karn8). The owner's repo is the `mine` remote (atishay01/rakt-khoj). Do not push, commit or open PRs unless asked.
+
+## Known open work
+
+Sentry or other error reporting is not set up (it would add a server dependency), and Groq calls have no retry or circuit breaker. It is not verified that e-RaktKosh answers requests from Render or GitHub's servers. The Docker image and graceful shutdown were only verified by CI.
