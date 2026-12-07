@@ -216,7 +216,8 @@ export function App() {
 
   function replayRequest() {
     player.unlock();
-    if (plan) speak(readRequest(plan, missing, language), language, missing[0], { review: !missing.length, replay: true });
+    if (plan)
+      speak(readRequest(plan, missing, language), language, missing[0], { review: !missing.length, replay: true });
   }
   // Older answers are always announced as possibly out of date before they are read.
   const spokenResults = (value: SearchResult) =>

@@ -34,12 +34,7 @@ export function DemoControls({ plan, missing, busy, sample, t }: Props) {
           </button>
         )}
         {reviewing && (
-          <button
-            className="secondary"
-            type="button"
-            disabled={busy || plan.governmentOnly}
-            onClick={() => sample(1)}
-          >
+          <button className="secondary" type="button" disabled={busy || plan.governmentOnly} onClick={() => sample(1)}>
             {t('demoGovernment')}
           </button>
         )}

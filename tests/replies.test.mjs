@@ -1,14 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { confirmationCue, locationLabel, normalizeVoiceText, readRequest, readResults, retryReply, speechLocale } from '../src/replies.mjs';
+import {
+  confirmationCue,
+  locationLabel,
+  normalizeVoiceText,
+  readRequest,
+  readResults,
+  retryReply,
+  speechLocale,
+} from '../src/replies.mjs';
 import { localCommand, regional, voiceLanguages } from '../src/voice-languages.mjs';
 import { replyLanguage } from '../server/language.mjs';
 
 test('Hindi and Hinglish confirmation variants trigger only for standalone commands', () => {
-  for (const phrase of ['khoj shuru kare', 'Khoj shuru karein.', '“खोज शुरू करें।”', 'खोज शुरू करे', 'खोज शुरू करो।', 'सर्च कीजिए।', 'search karo please', 'confirm the search']) {
+  for (const phrase of [
+    'khoj shuru kare',
+    'Khoj shuru karein.',
+    '“खोज शुरू करें।”',
+    'खोज शुरू करे',
+    'खोज शुरू करो।',
+    'सर्च कीजिए।',
+    'search karo please',
+    'confirm the search',
+  ]) {
     assert.equal(localCommand(phrase, 'hi'), 'confirm', phrase);
   }
-  for (const phrase of ['खोज शुरू करें या पहले ब्लड ग्रुप बदलें?', 'khoj shuru kare mat', 'please change to B negative', 'खोज शुरू मत करो']) {
+  for (const phrase of [
+    'खोज शुरू करें या पहले ब्लड ग्रुप बदलें?',
+    'khoj shuru kare mat',
+    'please change to B negative',
+    'खोज शुरू मत करो',
+  ]) {
     assert.equal(localCommand(phrase, 'hi'), null, phrase);
   }
 });
@@ -29,12 +51,22 @@ test('request readback preserves the blood group sign and component across langu
 });
 
 test('directory readback speaks the listing phone as individual digits', () => {
-  const results = { source: 'live', plan: { task: 'directory' }, centres: [{ name: 'Centre A', phone: '011-12345678' }] };
+  const results = {
+    source: 'live',
+    plan: { task: 'directory' },
+    centres: [{ name: 'Centre A', phone: '011-12345678' }],
+  };
   assert.match(readResults(results, 'hi'), /फ़ोन नंबर 0 1 1 1 2 3 4 5 6 7 8/);
 });
 
 test('Punjabi confirmation keeps the search details together and ends with the reusable cue', () => {
-  const plan = { task: 'stock', group: 'O+Ve', component: 'Packed Red Blood Cells', state: 'Uttarakhand', district: 'Nainital' };
+  const plan = {
+    task: 'stock',
+    group: 'O+Ve',
+    component: 'Packed Red Blood Cells',
+    state: 'Uttarakhand',
+    district: 'Nainital',
+  };
   const reply = normalizeVoiceText(readRequest(plan, [], 'pa'), 'pa');
   assert.match(reply, /^ਓ ਪਾਜ਼ਿਟਿਵ .*, ਨੈਨੀਤਾਲ, ਉੱਤਰਾਖੰਡ/);
   assert.ok(reply.endsWith(confirmationCue('pa')));
@@ -42,7 +74,7 @@ test('Punjabi confirmation keeps the search details together and ends with the r
 
 test('regional voice options have local clarification, confirmation and digit pronunciation', () => {
   const plan = { task: 'stock', group: 'O-Ve', component: 'Packed Red Blood Cells', units: 2, state: 'Delhi' };
-  assert.equal(new Set(voiceLanguages.map(item => item.model).filter(Boolean)).size, 12);
+  assert.equal(new Set(voiceLanguages.map((item) => item.model).filter(Boolean)).size, 12);
   for (const [language, profile] of Object.entries(regional)) {
     assert.equal(localCommand(profile.confirm + '।', language), 'confirm');
     assert.equal(localCommand(profile.read, language), 'results');
@@ -54,9 +86,32 @@ test('regional voice options have local clarification, confirmation and digit pr
 });
 
 test('every voice language has the data it needs and the 22 scheduled languages are all offered', () => {
-  const ids = voiceLanguages.map(item => item.id);
+  const ids = voiceLanguages.map((item) => item.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const code of ['as', 'bn', 'brx', 'doi', 'gu', 'hi', 'kn', 'ks', 'kok', 'mai', 'ml', 'mni', 'mr', 'ne', 'or', 'pa', 'sa', 'sat', 'sd', 'ta', 'te', 'ur']) {
+  for (const code of [
+    'as',
+    'bn',
+    'brx',
+    'doi',
+    'gu',
+    'hi',
+    'kn',
+    'ks',
+    'kok',
+    'mai',
+    'ml',
+    'mni',
+    'mr',
+    'ne',
+    'or',
+    'pa',
+    'sa',
+    'sat',
+    'sd',
+    'ta',
+    'te',
+    'ur',
+  ]) {
     assert.ok(ids.includes(code), code);
   }
   for (const option of voiceLanguages) {

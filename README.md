@@ -14,6 +14,9 @@ For a local run with Node 24, use `npm ci`, `npm run build` and `npm start`.
 
 ## Check your changes
 
+- `npm run check` runs the type check, lint, formatting check and logic tests together. CI runs each of them.
+- `npm run typecheck` checks types with TypeScript. The interface is written in TypeScript (`.ts`, `.tsx`); the server and shared logic stay plain `.mjs` that Node runs directly, typed with JSDoc comments.
+- `npm run lint` runs ESLint, including React's hook rules. `npm run format` formats everything with Prettier, and `npm run format:check` only reports.
 - `npm test` runs the logic and server tests. They need no network or keys.
 - `npm run build` then `npm run test:browser` drives the app in headless Chrome or Edge: the main screens, offline use, a 320px-wide phone in every language and an [axe](https://github.com/dequelabs/axe-core) accessibility check. e-RaktKosh and the model are faked. Set `CHROME_PATH` if the browser is not found.
 - `npm run eval` sends [sample sentences](scripts/interpret-sentences.json) in 19 languages to the real model and lists the ones it misreads. It needs `GROQ_API_KEY`, uses about 56,000 tokens and takes about nine minutes. Add language codes to run a part, for example `npm run eval -- hi ta`. The sentences were drafted without native speakers.

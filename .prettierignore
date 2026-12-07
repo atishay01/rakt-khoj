@@ -1,0 +1,9 @@
+dist/
+node_modules/
+public/
+package-lock.json
+# Data captured from e-RaktKosh, kept exactly as fetched.
+server/catalog.json
+# Prose is written by hand.
+*.md
+.vscode/

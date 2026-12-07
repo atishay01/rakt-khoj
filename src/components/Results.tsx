@@ -62,7 +62,9 @@ export function Results({ result, replay, forget, t, language }: Props) {
       )}
       <div className="result-meta">
         <strong>{t(centres.length === 1 ? 'listing' : 'listings', { count: centres.length })}</strong>
-        {!demo && <span className="small muted">{t('retrieved', { time: formatTime(result.fetchedAt, language) })}</span>}
+        {!demo && (
+          <span className="small muted">{t('retrieved', { time: formatTime(result.fetchedAt, language) })}</span>
+        )}
       </div>
       {centres.length ? (
         <div className={stock ? 'centre-grid stock-list' : 'centre-grid'}>

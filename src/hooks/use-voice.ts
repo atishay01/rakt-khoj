@@ -105,7 +105,12 @@ export function useVoice({ chosenLanguage, language, lowData, t, beforeSpeaking 
   }
 
   // `field` names the recorded prompt to play instead, such as the question for a missing field.
-  function speak(value: string, replyLanguage = language, field?: string, { review = false, replay = false }: SpeakRequest = {}) {
+  function speak(
+    value: string,
+    replyLanguage = language,
+    field?: string,
+    { review = false, replay = false }: SpeakRequest = {},
+  ) {
     beforeSpeaking();
     setNotice('');
     if (lowData || !languageById[replyLanguage]?.model || (state === 'failed' && !field)) {

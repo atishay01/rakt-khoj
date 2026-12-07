@@ -7,6 +7,7 @@ Independent prototype: not affiliated with e-RaktKosh. It is a lookup tool only 
 ## Commands
 
 - `npm run dev` runs Vite (UI) and the Node server (`--watch`) together.
+- `npm run check` runs `typecheck`, `lint`, `format:check` and `npm test`; run it before handing work back. `npm run format` fixes formatting.
 - `npm test` runs `node --test tests/*.test.mjs`: plain Node tests with no browser or network.
 - `npm run test:browser` (after `npm run build`) drives `dist/` in headless Chrome/Edge with an axe check; CI runs it. Run it after any UI change.
 - `npm run eval [language ids]` checks the real model against `scripts/interpret-sentences.json`. It spends the owner's Groq quota, so run only what you need.
@@ -24,9 +25,9 @@ Independent prototype: not affiliated with e-RaktKosh. It is a lookup tool only 
 - `server/domain.mjs`, `server/catalog.json`: filters validated against the e-RaktKosh catalogue (location, blood group, component). `server/language.mjs`: normalises dictated place names. `server/groq-json.mjs`: Groq structured outputs.
 - `src/saved-results.mjs` (last results kept on the device, 24 h), `src/low-data.mjs`, `src/stock-fallback.mjs` (fresh server, then browser, then stale server).
 - `src/service-worker.js`: template that the plugin in `vite.config.ts` turns into `dist/sw.js`. It must never cache `/api/`.
-- `src/main.jsx`: the entire React UI. `src/stock-source.mjs`: browser-side stock lookup, used only when `/api/search` fails.
+- `src/main.tsx` only mounts the app. `src/App.tsx` holds the screen state and the actions (search, speak, reset); its parts are in `src/components/` and its hooks in `src/hooks/` (`use-voice.ts` spoken replies and voice download, `use-auto-send.ts`, `use-browser-status.ts`, `use-modal-dialog.ts`). `src/api.ts` calls the server. `src/types.ts` holds the shared shapes (`Plan`, `SearchResult`, …) for both browser and server. `src/stock-source.mjs`: browser-side stock lookup, used only when `/api/search` fails.
 - `src/voice-languages.mjs`: the language registry (see below). `src/replies.mjs`: spoken reply text. `src/ui-english.mjs` and `src/ui-translations.json`: interface strings.
-- `src/speech-input.mjs`, `src/use-speech-input.mjs`: browser microphone dictation. `src/device-voice.mjs`: device speech voice matching. `src/voice-*.mjs`, `src/ninada-player.mjs`: in-browser Ninada ONNX text-to-speech in a worker.
+- `src/speech-input.mjs`, `src/hooks/use-speech-input.ts`: browser microphone dictation. `src/device-voice.mjs`: device speech voice matching. `src/voice-engine.mjs`, `src/voice-worker.ts`, `src/voice-runtime.ts`, `src/ninada-player.ts`: in-browser Ninada ONNX text-to-speech in a worker.
 - `render.yaml`, `Dockerfile`, `docker-compose.yml`: Render/Docker deployment. `.github/workflows/ci.yml`: tests, build, audit, Docker build and health check.
 
 ## Language system (read before touching it)
@@ -48,7 +49,9 @@ Rules that are easy to break:
 
 ## Conventions and gotchas
 
-- ES modules only, `.mjs` for logic, no TypeScript sources (`tsconfig.json` is for editor checking with `noEmit`).
+- ES modules only. Browser-only code is TypeScript (`.ts`, `.tsx`, compiled by Vite). Anything Node runs (server, scripts, and `src` modules the server, tests or scripts import) stays `.mjs` with JSDoc types, so the server needs no build step. `tsconfig.json` checks both with `checkJs` and `noEmit`. Shared types live in `src/types.ts` and are pulled into `.mjs` with `/** @import { Plan } from '../src/types.ts' */`.
+- Tests are linted but not type-checked: their fixtures are deliberately partial.
+- Prettier owns formatting (120 columns, single quotes). The generated `regional` block in `voice-languages.mjs` is marked `prettier-ignore`. ESLint includes the React Compiler hook rules: do not mutate a hook's returned values or set state synchronously at the top of an effect; derive it instead.
 - Keep the server dependency-free and keep audio, patient data and API keys out of logs and URLs.
 - The microphone is always stopped when the app speaks, the user types, submits or leaves the screen. Preserve that when changing the mic hook.
 - `TRUST_PROXY_HOPS` is deliberately unset in `render.yaml` because Render's proxy hop count has not been verified. Setting it wrong lets visitors spoof their IP for rate limiting.
@@ -57,4 +60,4 @@ Rules that are easy to break:
 
 ## Known open work
 
-Sentry or other error reporting is not set up (it would add a server dependency), and Groq has no circuit breaker. Results cannot be sorted by distance because e-RaktKosh supplies no coordinates. Install and offline use have not been tried on a real phone. Next planned phase: split `main.jsx`, TypeScript, formatting and lint. It is not verified that e-RaktKosh answers requests from Render or GitHub's servers. The Docker image and graceful shutdown were only verified by CI.
+Sentry or other error reporting is not set up (it would add a server dependency), and Groq has no circuit breaker. Results cannot be sorted by distance because e-RaktKosh supplies no coordinates. Install and offline use have not been tried on a real phone. Phase 4 (split `main.jsx`, TypeScript, formatting, lint) is done; next is Phase 5 (logins, audit logs, public API, WhatsApp, admin). It is not verified that e-RaktKosh answers requests from Render or GitHub's servers. The Docker image and graceful shutdown were only verified by CI.

@@ -12,5 +12,6 @@ const translations = catalogs;
  */
 export function uiText(language) {
   const messages = translations[language] || english;
-  return (key, values = {}) => (messages[key] ?? english[key]).replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''));
+  return (key, values = {}) =>
+    (messages[key] ?? english[key]).replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''));
 }

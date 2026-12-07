@@ -7,7 +7,20 @@ const revision = '25143ee2842dd7bd9e2955b94797d43590ca676e';
 const cacheName = 'rakt-khoj-ninada-v5.1.2';
 const mirrored = new Set(['en', 'hi', 'kn', 'ml', 'sa', 'ta', 'te']);
 /** @type {Record<string, number>} */
-const sizes = { bn: 29279760, en: 29280152, gu: 29284464, hi: 29283680, kn: 29276818, ml: 29279956, mr: 29288386, or: 29278584, pa: 29276818, sa: 29288386, ta: 29272114, te: 29281720 };
+const sizes = {
+  bn: 29279760,
+  en: 29280152,
+  gu: 29284464,
+  hi: 29283680,
+  kn: 29276818,
+  ml: 29279956,
+  mr: 29288386,
+  or: 29278584,
+  pa: 29276818,
+  sa: 29288386,
+  ta: 29272114,
+  te: 29281720,
+};
 /** @type {Record<string, string>} */
 const hashes = {
   bn: 'e37659535ad6c7313af0f896319f3c734a67405bb854289cd0b9fad168f27e89',
@@ -47,7 +60,7 @@ const mobileModels = {
 async function verified(bytes, size, hash) {
   if (bytes.byteLength !== size) return false;
   const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('') === hash;
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('') === hash;
 }
 
 /**
@@ -102,7 +115,7 @@ export async function getWeights(code, signal, progress = () => {}, downloadTime
       }
       const bytes = await new Blob(chunks).arrayBuffer();
       progress({ stage: 'prepare' });
-      if (!await verified(bytes, total, hash)) continue;
+      if (!(await verified(bytes, total, hash))) continue;
       let cached = false;
       try {
         if (cache) {
@@ -127,7 +140,8 @@ export async function getWeights(code, signal, progress = () => {}, downloadTime
 export async function loadVoice(language, signal, progress) {
   const code = /** @type {string} */ (languageById[language].model);
   const [{ default: ninada }, { ort, wasmPaths }, { bytes, cached }] = await Promise.all([
-    import('ninada'), import('./voice-runtime.ts'),
+    import('ninada'),
+    import('./voice-runtime.ts'),
     getWeights(code, signal, progress, undefined, true).catch(() => {
       signal.throwIfAborted();
       return getWeights(code, signal, progress);

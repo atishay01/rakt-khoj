@@ -30,11 +30,7 @@ export function VoiceDownload({ open, progress, dismiss, setLowData, t }: Props)
       <p className="muted">{t('progressHelp')}</p>
       <div className="download-progress">
         <p>
-          {complete
-            ? t('preparing')
-            : megabytes
-              ? t('downloaded', { size: megabytes.toFixed(1) })
-              : t('connecting')}
+          {complete ? t('preparing') : megabytes ? t('downloaded', { size: megabytes.toFixed(1) }) : t('connecting')}
           {fraction !== null && <strong> {Math.round(fraction * 100)}%</strong>}
         </p>
         <progress aria-label={t('download')} max="1" value={complete ? 1 : (fraction ?? undefined)} />

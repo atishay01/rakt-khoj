@@ -35,7 +35,17 @@ const deviceVoice = /** @type {[string, string, string, string, string[], boolea
   ['ne', 'नेपाली', 'Nepali', 'ne-IN', ['ne-NP', 'ne-IN', 'hi-IN']],
   ['sd', 'सिन्धी', 'Sindhi', 'sd-Deva-IN', ['sd-IN', 'hi-IN']],
   ['ur', 'اردو', 'Urdu', 'ur-IN', ['ur-IN', 'ur-PK'], true],
-]).map(([id, label, name, locale, voices, rtl = false]) => ({ id, label, name, model: null, locale, voices, rtl, beta: true, translated: true }));
+]).map(([id, label, name, locale, voices, rtl = false]) => ({
+  id,
+  label,
+  name,
+  model: null,
+  locale,
+  voices,
+  rtl,
+  beta: true,
+  translated: true,
+}));
 
 // People can choose these and dictate or type in them, and the server understands what they say.
 // The screen and replies stay in English until a native translator supplies the interface text,
@@ -46,20 +56,30 @@ const dictationOnly = /** @type {[string, string, string, string, boolean?][]} *
   ['ks', 'کٲشُر', 'Kashmiri', 'ks-Arab-IN', true],
   ['mni', 'ꯃꯩꯇꯩꯂꯣꯟ', 'Manipuri', 'mni-Mtei-IN'],
   ['sat', 'ᱥᱟᱱᱛᱟᱲᱤ', 'Santali', 'sat-Olck-IN'],
-]).map(([id, label, name, locale, rtl = false]) => ({ id, label, name, model: null, locale, voices: ['en-IN'], rtl, beta: true, translated: false }));
+]).map(([id, label, name, locale, rtl = false]) => ({
+  id,
+  label,
+  name,
+  model: null,
+  locale,
+  voices: ['en-IN'],
+  rtl,
+  beta: true,
+  translated: false,
+}));
 
 export const voiceLanguages = [...ninada, ...deviceVoice, ...dictationOnly];
 /** @type {Record<string, VoiceLanguage>} */
-export const languageById = Object.fromEntries(voiceLanguages.map(item => [item.id, item]));
+export const languageById = Object.fromEntries(voiceLanguages.map((item) => [item.id, item]));
 /** @param {string} language */
-export const speechLocale = language => languageById[language]?.locale || 'en-IN';
+export const speechLocale = (language) => languageById[language]?.locale || 'en-IN';
 // Interface and replies are English for languages that have no translation yet.
 /** @param {string} language */
-export const isTranslated = language => languageById[language]?.translated !== false;
+export const isTranslated = (language) => languageById[language]?.translated !== false;
 /** @param {string} language */
-export const interfaceLocale = language => isTranslated(language) ? speechLocale(language) : 'en-IN';
+export const interfaceLocale = (language) => (isTranslated(language) ? speechLocale(language) : 'en-IN');
 /** @param {string} language */
-export const interfaceLanguage = language => isTranslated(language) ? language : 'en';
+export const interfaceLanguage = (language) => (isTranslated(language) ? language : 'en');
 /** @type {MissingField[]} */
 const fields = ['state', 'district', 'group', 'component'];
 
@@ -101,15 +121,54 @@ const fields = ['state', 'district', 'group', 'component'];
  */
 function profile(script, prompts, commands, labels, messages, digits) {
   const [confirm, read] = commands;
-  const [location, directory, camps, date, units, government, stock, unknown, old, recent, phone, results, firstThree, demo, checkStock] = labels.split('|');
+  const [
+    location,
+    directory,
+    camps,
+    date,
+    units,
+    government,
+    stock,
+    unknown,
+    old,
+    recent,
+    phone,
+    results,
+    firstThree,
+    demo,
+    checkStock,
+  ] = labels.split('|');
   return {
-    script, questions: /** @type {Record<MissingField, string>} */ (Object.fromEntries(fields.map((field, index) => [field, prompts[index]]))),
-    confirm, read, location, directory, camps, date, units, government, stock, unknown, old, recent, phone, results, firstThree, demo, checkStock,
-    check: messages[0], error: messages[1], digits: digits.split(' '),
+    script,
+    questions: /** @type {Record<MissingField, string>} */ (
+      Object.fromEntries(fields.map((field, index) => [field, prompts[index]]))
+    ),
+    confirm,
+    read,
+    location,
+    directory,
+    camps,
+    date,
+    units,
+    government,
+    stock,
+    unknown,
+    old,
+    recent,
+    phone,
+    results,
+    firstThree,
+    demo,
+    checkStock,
+    check: messages[0],
+    error: messages[1],
+    digits: digits.split(' '),
   };
 }
 
+// Kept as written so the generated block below can be regenerated without a formatting diff.
 /** @type {Record<string, RegionalProfile>} */
+// prettier-ignore
 export const regional = {
   bn: profile('bengali',
     ['কোন রাজ্যে খুঁজব?', 'কোন জেলায় খুঁজব?', 'রক্তের গ্রুপ কী? পজিটিভ না নেগেটিভ?', 'ডাক্তার রক্তের কোন উপাদান লিখেছেন?'],
@@ -218,10 +277,17 @@ export const regional = {
 };
 
 /** @param {string} text */
-const normalizeCommand = text => text.normalize('NFC').trim()
-  .replace(/^[“"‘']+|[.!?,।॥۔؟،᱾꯫”"’']+$/gu, '').trim().replace(/\s+/gu, ' ').toLowerCase();
+const normalizeCommand = (text) =>
+  text
+    .normalize('NFC')
+    .trim()
+    .replace(/^[“"‘']+|[.!?,।॥۔؟،᱾꯫”"’']+$/gu, '')
+    .trim()
+    .replace(/\s+/gu, ' ')
+    .toLowerCase();
 const confirmEnglish = /^(confirm (the )?search|search now)$/u;
-const confirmRomanHindi = /^(?:khoj|search) (?:(?:shuru|shuroo),? )?(?:karo|kare|karen|karein|kariye|kijiye|kar do)(?: please)?$/u;
+const confirmRomanHindi =
+  /^(?:khoj|search) (?:(?:shuru|shuroo),? )?(?:karo|kare|karen|karein|kariye|kijiye|kar do)(?: please)?$/u;
 const confirmHindi = /^(?:खोज (?:शुरू|शुरु) |(?:सर्च|खोज) )(?:करो|करे|करें|करिए|करिये|कीजिए|कीजिये|कर दो)$/u;
 
 /**

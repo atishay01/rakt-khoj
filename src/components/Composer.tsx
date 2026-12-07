@@ -55,7 +55,8 @@ export function Composer(props: Props) {
           onPointerDown={props.unlockAudio}
           onChange={(event) => {
             setDraft(event.target.value);
-            if ((event.nativeEvent as InputEvent).inputType === 'insertFromPaste') autoSend.schedule(event.currentTarget);
+            if ((event.nativeEvent as InputEvent).inputType === 'insertFromPaste')
+              autoSend.schedule(event.currentTarget);
             else {
               autoSend.cancel();
               mic.abort();

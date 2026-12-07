@@ -7,7 +7,10 @@ const key = 'rakt-khoj.low-data';
  * @param {Pick<Storage, 'getItem'>} [storage]
  * @param {Connection} [connection] The Network Information API, where the browser has it.
  */
-export function initialLowData(storage, connection = /** @type {{ connection?: Connection } | undefined} */ (globalThis.navigator)?.connection) {
+export function initialLowData(
+  storage,
+  connection = /** @type {{ connection?: Connection } | undefined} */ (globalThis.navigator)?.connection,
+) {
   try {
     const choice = (storage ?? globalThis.localStorage).getItem(key);
     if (choice === 'on' || choice === 'off') return choice === 'on';
@@ -20,5 +23,7 @@ export function initialLowData(storage, connection = /** @type {{ connection?: C
  * @param {Pick<Storage, 'setItem'>} [storage]
  */
 export function rememberLowData(value, storage) {
-  try { (storage ?? globalThis.localStorage).setItem(key, value ? 'on' : 'off'); } catch {}
+  try {
+    (storage ?? globalThis.localStorage).setItem(key, value ? 'on' : 'off');
+  } catch {}
 }

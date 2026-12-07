@@ -32,9 +32,16 @@ export async function runCanary({ upstream = createUpstream(), report = console.
         // Having no camps in a week is normal. Having no centres in Chandigarh is not.
         if (plan.task !== 'camps' && !centres.length) throw new Error('no centres returned');
         // A changed quantity format would otherwise show every centre as "stock unknown".
-        const sameSource = (/** @type {Plan} */ variant) => sourcesFor(variant).find(item => item.name === source.name);
-        if (plan.task === 'stock' && !groups.some(group => /** @type {StockCentre[] | undefined} */ (sameSource({ ...plan, group })
-          ?.centres(data, Date.now()))?.some(centre => centre.stock !== null))) {
+        const sameSource = (/** @type {Plan} */ variant) =>
+          sourcesFor(variant).find((item) => item.name === source.name);
+        if (
+          plan.task === 'stock' &&
+          !groups.some((group) =>
+            /** @type {StockCentre[] | undefined} */ (sameSource({ ...plan, group })?.centres(data, Date.now()))?.some(
+              (centre) => centre.stock !== null,
+            ),
+          )
+        ) {
           throw new Error('no stock quantity could be read for any blood group');
         }
         report(`ok    ${source.name} (${centres.length} listings)`);
@@ -49,5 +56,5 @@ export async function runCanary({ upstream = createUpstream(), report = console.
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = await runCanary() ? 0 : 1;
+  process.exitCode = (await runCanary()) ? 0 : 1;
 }

@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizeDictation } from '../server/language.mjs';
-import { calendar, campDates, demoPlan, mergePlan, missingFields, normalizeDiscovery, normalizeRows, rollingCampDates, sourceParams, unclear, validatePlan } from '../server/domain.mjs';
+import {
+  calendar,
+  campDates,
+  demoPlan,
+  mergePlan,
+  missingFields,
+  normalizeDiscovery,
+  normalizeRows,
+  rollingCampDates,
+  sourceParams,
+  unclear,
+  validatePlan,
+} from '../server/domain.mjs';
 
 test('a missing component blocks search and voice corrections retain other filters', () => {
   const incomplete = demoPlan(0);
@@ -20,18 +32,26 @@ test('a missing component blocks search and voice corrections retain other filte
 test('reported stock matches the requested group, and placeholders and test centres stay unknown', () => {
   const plan = demoPlan(3, demoPlan(0));
   const row = (hospitalname, value, entrydate) => ({
-    hospitalname, entrydate,
+    hospitalname,
+    entrydate,
     components: { [plan.component]: { available_WithQty: value } },
   });
-  const results = normalizeRows([
-    row('Centre A', 'A+Ve : 29, O+Ve : 4', '2026-11-27 14:30:00'),
-    row('Centre B', 'O+Ve : -100', null),
-    row('Demo Blood Centre', 'O+Ve : 99', null),
-    row('Centre C', 'Oh+VE : 10', null),
-  ], plan, Date.parse('2026-11-27T16:00:00+05:30'));
-  assert.deepEqual(results.map(item => item.stock), [4, null, null, null]);
+  const results = normalizeRows(
+    [
+      row('Centre A', 'A+Ve : 29, O+Ve : 4', '2026-11-27 14:30:00'),
+      row('Centre B', 'O+Ve : -100', null),
+      row('Demo Blood Centre', 'O+Ve : 99', null),
+      row('Centre C', 'Oh+VE : 10', null),
+    ],
+    plan,
+    Date.parse('2026-11-27T16:00:00+05:30'),
+  );
+  assert.deepEqual(
+    results.map((item) => item.stock),
+    [4, null, null, null],
+  );
   assert.equal(results[0].freshness, 'recent');
-  assert.equal(results.filter(item => item.meetsQuantity).length, 1);
+  assert.equal(results.filter((item) => item.meetsQuantity).length, 1);
   assert.equal(results.at(-1).suspicious, true);
 });
 
@@ -57,16 +77,29 @@ test('camp results stay inside the confirmed date range', () => {
   assert.deepEqual(rollingCampDates('Find camps over the next seven days.', today), campDates(plan, today));
   assert.throws(() => campDates({ ...plan, startDate: '2026-11-26' }, today), /today onward/);
   const confirmed = { ...plan, ...campDates({ ...plan, startDate: '2026-11-28' }, today) };
-  const results = normalizeDiscovery([
-    { campReqNo: 1, campName: 'Saturday camp', dateToSort: '2026-11-28 00:00:00', contact: '1234567890' },
-    { campReqNo: 2, campName: 'Sunday camp', dateToSort: '2026-11-29 00:00:00' },
-  ], confirmed);
-  assert.deepEqual(results.map(item => item.name), ['Saturday camp']);
+  const results = normalizeDiscovery(
+    [
+      { campReqNo: 1, campName: 'Saturday camp', dateToSort: '2026-11-28 00:00:00', contact: '1234567890' },
+      { campReqNo: 2, campName: 'Sunday camp', dateToSort: '2026-11-29 00:00:00' },
+    ],
+    confirmed,
+  );
+  assert.deepEqual(
+    results.map((item) => item.name),
+    ['Saturday camp'],
+  );
 });
 
 test('unspecified model fields preserve context while explicit removals require review', () => {
   const original = demoPlan(0);
-  const change = { state: null, district: null, group: null, units: null, component: 'Packed Red Blood Cells', governmentOnly: true };
+  const change = {
+    state: null,
+    district: null,
+    group: null,
+    units: null,
+    component: 'Packed Red Blood Cells',
+    governmentOnly: true,
+  };
   const revised = mergePlan(original, change);
   assert.deepEqual(missingFields(revised), []);
   assert.equal(revised.group, 'O+Ve');

@@ -6,16 +6,22 @@ const endpoint = 'https://www.eraktkosh.mohfw.gov.in/BLDAHIMS/bloodbank/nearbyBB
 /** @type {Record<string, string>} */
 const entities = { amp: '&', nbsp: ' ', quot: '"', apos: "'", '#39': "'" };
 /** @param {unknown} value */
-const plainText = (value) => String(value ?? '').replace(/<[^>]+>/g, '')
-  .replace(/&(amp|nbsp|quot|apos|#39);/g, (_, entity) => entities[entity]).trim();
+const plainText = (value) =>
+  String(value ?? '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(amp|nbsp|quot|apos|#39);/g, (_, entity) => entities[entity])
+    .trim();
 
 /** @param {Plan} plan */
 export function stockFormUrl(plan) {
   const source = sourceParams(plan);
   const query = new URLSearchParams({
-    hmode: 'GETNEARBYSTOCKDETAILS', stateCode: String(source.get('stateCode')),
-    districtCode: String(source.get('districtId')), bloodGroup: 'all',
-    bloodComponent: String(source.get('componentId')), lang: '0',
+    hmode: 'GETNEARBYSTOCKDETAILS',
+    stateCode: String(source.get('stateCode')),
+    districtCode: String(source.get('districtId')),
+    bloodGroup: 'all',
+    bloodComponent: String(source.get('componentId')),
+    lang: '0',
   });
   return `${endpoint}?${query}`;
 }
@@ -24,8 +30,9 @@ export function stockFormUrl(plan) {
  * @param {any} payload
  * @returns {payload is { data: unknown[][] }}
  */
-export const isStockForm = payload =>
-  Array.isArray(payload?.data) && payload.data.every((/** @type {unknown} */ row) => Array.isArray(row) && row.length >= 5);
+export const isStockForm = (payload) =>
+  Array.isArray(payload?.data) &&
+  payload.data.every((/** @type {unknown} */ row) => Array.isArray(row) && row.length >= 5);
 
 /**
  * @param {unknown} payload
@@ -35,7 +42,9 @@ export const isStockForm = payload =>
 export function normalizeStockForm(payload, plan, now = Date.now()) {
   if (!isStockForm(payload)) throw new Error('e-RaktKosh returned an unexpected stock response.');
   const rows = payload.data.map(([id, centre, category, availability, date]) => {
-    const [name, address, ...contact] = String(centre ?? '').split(/<br\s*\/?>/i).map(plainText);
+    const [name, address, ...contact] = String(centre ?? '')
+      .split(/<br\s*\/?>/i)
+      .map(plainText);
     return {
       hospitalCode: id,
       hospitalname: name,

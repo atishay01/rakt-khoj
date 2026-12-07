@@ -4,9 +4,9 @@
 const key = 'rakt-khoj.last-results';
 const day = 86400000;
 /** @param {number} now */
-const indiaDate = now => new Date(now + 19800000).toISOString().slice(0, 10);
+const indiaDate = (now) => new Date(now + 19800000).toISOString().slice(0, 10);
 /** @param {Storage | undefined} storage */
-const device = storage => storage ?? globalThis.localStorage;
+const device = (storage) => storage ?? globalThis.localStorage;
 
 /**
  * @param {SearchResult} result
@@ -26,7 +26,9 @@ export function saveResult(result, storage) {
 
 /** @param {Storage} [storage] */
 export function forgetResult(storage) {
-  try { device(storage).removeItem(key); } catch {}
+  try {
+    device(storage).removeItem(key);
+  } catch {}
 }
 
 // Anything older than a day is deleted. Ages and camp dates are judged again at the time of reading.
@@ -42,10 +44,12 @@ export function loadResult(storage, now = Date.now()) {
     const age = now - Date.parse(saved.fetchedAt);
     let centres = Array.isArray(saved.centres) && saved.source === 'live' && age <= day ? saved.centres : [];
     if (saved.plan?.task === 'stock') {
-      centres = /** @type {StockCentre[]} */ (centres).map(centre => centre.updatedAt && now - Date.parse(centre.updatedAt) > day
-        ? { ...centre, freshness: 'old' } : centre);
+      centres = /** @type {StockCentre[]} */ (centres).map((centre) =>
+        centre.updatedAt && now - Date.parse(centre.updatedAt) > day ? { ...centre, freshness: 'old' } : centre,
+      );
     }
-    if (saved.plan?.task === 'camps') centres = /** @type {Camp[]} */ (centres).filter(centre => centre.date >= indiaDate(now));
+    if (saved.plan?.task === 'camps')
+      centres = /** @type {Camp[]} */ (centres).filter((centre) => centre.date >= indiaDate(now));
     if (!centres.length) {
       forgetResult(storage);
       return null;

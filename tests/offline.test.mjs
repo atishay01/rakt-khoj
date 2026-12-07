@@ -7,16 +7,26 @@ import { freshestStock } from '../src/stock-fallback.mjs';
 function memory() {
   const items = new Map();
   return {
-    getItem: key => items.get(key) ?? null,
+    getItem: (key) => items.get(key) ?? null,
     setItem: (key, value) => items.set(key, value),
-    removeItem: key => items.delete(key),
+    removeItem: (key) => items.delete(key),
     items,
   };
 }
-const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => {} };
+const blocked = {
+  getItem: () => {
+    throw new Error('blocked');
+  },
+  setItem: () => {
+    throw new Error('blocked');
+  },
+  removeItem: () => {},
+};
 const now = Date.parse('2026-12-07T12:00:00Z');
 const stock = {
-  source: 'live', fetchedAt: '2026-12-07T12:00:00.000Z', plan: { task: 'stock' },
+  source: 'live',
+  fetchedAt: '2026-12-07T12:00:00.000Z',
+  plan: { task: 'stock' },
   centres: [{ id: '1', updatedAt: '2026-12-06T20:00:00.000Z', freshness: 'recent' }],
 };
 
@@ -25,7 +35,12 @@ test('only live results with listings are saved, and nothing but results and fil
   assert.equal(saveResult({ ...stock, source: 'demo' }, storage), false);
   assert.equal(saveResult({ ...stock, centres: [] }, storage), false);
   assert.equal(saveResult({ ...stock, transcript: 'private words' }, storage), true);
-  assert.deepEqual(Object.keys(JSON.parse([...storage.items.values()][0])).sort(), ['centres', 'fetchedAt', 'plan', 'source']);
+  assert.deepEqual(Object.keys(JSON.parse([...storage.items.values()][0])).sort(), [
+    'centres',
+    'fetchedAt',
+    'plan',
+    'source',
+  ]);
   assert.equal(loadResult(storage, now).saved, true);
   forgetResult(storage);
   assert.equal(loadResult(storage, now), null);
@@ -73,7 +88,9 @@ test('live stock prefers a fresh server answer, then the browser, then the older
   const fresh = { id: 'server' };
   const old = { id: 'old', stale: true };
   const direct = async () => ({ id: 'browser' });
-  const fail = message => async () => { throw new Error(message); };
+  const fail = (message) => async () => {
+    throw new Error(message);
+  };
   assert.equal((await freshestStock(async () => fresh, fail('unused'))).id, 'server');
   assert.equal((await freshestStock(async () => old, direct)).id, 'browser');
   assert.equal((await freshestStock(async () => old, fail('blocked'))).id, 'old');

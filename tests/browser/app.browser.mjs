@@ -10,8 +10,15 @@ import { openChrome } from './chrome.mjs';
 
 const axe = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
 const stockPlan = {
-  task: 'stock', state: 'Chandigarh', district: 'Chandigarh', group: 'O+Ve',
-  component: 'Packed Red Blood Cells', units: 2, governmentOnly: false, startDate: null, endDate: null,
+  task: 'stock',
+  state: 'Chandigarh',
+  district: 'Chandigarh',
+  group: 'O+Ve',
+  component: 'Packed Red Blood Cells',
+  units: 2,
+  governmentOnly: false,
+  startDate: null,
+  endDate: null,
 };
 const tomorrow = new Date(Date.now() + 19800000 + 86400000).toISOString().slice(0, 10);
 
@@ -27,32 +34,58 @@ let preload;
 
 async function eraktkosh(url) {
   if (sourceDown) return new Response('', { status: 404 });
-  if (url.includes('nearbyBB')) return Response.json({ data: [
-    ['1', 'Government Blood Centre With A Very Long Name Indeed<br/>Room 164, Sector 16, Chandigarh<br/>Phone: 1722752046', 'Govt.', '<p>Available, O+Ve:17</p>', '2026-01-01 09:00:00'],
-    ['2', 'Community Blood Centre<br/>Sector 37, Chandigarh', 'Charitable/Vol', '<p>Available, O+Ve:1</p>', ''],
-  ] });
-  if (url.includes('bloodbanks')) return Response.json([{ hospitalCode: 1, hospitalName: 'Example Centre', mobileNo: '1722501166' }]);
-  if (url.includes('camps')) return Response.json([{ campReqNo: 1, campName: 'Example Camp', campVenue: 'Community Hall', dateToSort: tomorrow, contact: '1234567890' }]);
+  if (url.includes('nearbyBB'))
+    return Response.json({
+      data: [
+        [
+          '1',
+          'Government Blood Centre With A Very Long Name Indeed<br/>Room 164, Sector 16, Chandigarh<br/>Phone: 1722752046',
+          'Govt.',
+          '<p>Available, O+Ve:17</p>',
+          '2026-01-01 09:00:00',
+        ],
+        ['2', 'Community Blood Centre<br/>Sector 37, Chandigarh', 'Charitable/Vol', '<p>Available, O+Ve:1</p>', ''],
+      ],
+    });
+  if (url.includes('bloodbanks'))
+    return Response.json([{ hospitalCode: 1, hospitalName: 'Example Centre', mobileNo: '1722501166' }]);
+  if (url.includes('camps'))
+    return Response.json([
+      {
+        campReqNo: 1,
+        campName: 'Example Camp',
+        campVenue: 'Community Hall',
+        dateToSort: tomorrow,
+        contact: '1234567890',
+      },
+    ]);
   return new Response('', { status: 404 });
 }
 
-const click = selector => chrome.run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+const click = (selector) => chrome.run(`document.querySelector(${JSON.stringify(selector)}).click()`);
 const text = () => chrome.run('document.body.innerText');
-const present = selector => chrome.run(`Boolean(document.querySelector(${JSON.stringify(selector)}))`);
+const present = (selector) => chrome.run(`Boolean(document.querySelector(${JSON.stringify(selector)}))`);
 
 // A fresh visit. `language: null` shows the first-run language picker.
 async function visit({ language = 'en', lowData = true, keepStorage = false } = {}) {
   if (preload) await chrome.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: preload });
   const settings = { 'rakt-khoj.voice-language': language, 'rakt-khoj.low-data': lowData ? 'on' : null };
-  preload = (await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  preload = (
+    await chrome.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `
     if (!sessionStorage.getItem('prepared')) {
       ${keepStorage ? '' : 'localStorage.clear();'}
       for (const [key, value] of Object.entries(${JSON.stringify(settings)})) if (value) localStorage.setItem(key, value);
       sessionStorage.setItem('prepared', '1');
-    }` })).identifier;
+    }`,
+    })
+  ).identifier;
   await chrome.run('sessionStorage.clear()').catch(() => {});
   await chrome.send('Page.navigate', { url: `${base}/?visit=${Math.random()}` });
-  await chrome.until("document.readyState === 'complete' && !!document.querySelector('#page-title')", 'the app to render');
+  await chrome.until(
+    "document.readyState === 'complete' && !!document.querySelector('#page-title')",
+    'the app to render',
+  );
 }
 
 async function ask(next = stockPlan) {
@@ -74,15 +107,20 @@ async function accessibility(screen) {
   // Wait for button colour transitions to finish, or contrast is measured halfway through one.
   await chrome.wait(300);
   await chrome.run(`${axe};true`);
-  const violations = await chrome.run(`axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })
+  const violations =
+    await chrome.run(`axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })
     .then(result => result.violations.map(v => v.id + ': ' + v.help + ' -> ' + v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | ')))`);
   assert.deepEqual(violations, [], `${screen}:\n${violations.join('\n')}`);
 }
 
 describe('the built app in a browser', () => {
   before(async () => {
-    server = createApp({ env: {}, log: () => {}, upstream: createUpstream({ request: eraktkosh, now: () => clock, retryDelay: 0, threshold: 1000 }) });
-    await new Promise(done => server.listen(0, '127.0.0.1', done));
+    server = createApp({
+      env: {},
+      log: () => {},
+      upstream: createUpstream({ request: eraktkosh, now: () => clock, retryDelay: 0, threshold: 1000 }),
+    });
+    await new Promise((done) => server.listen(0, '127.0.0.1', done));
     base = `http://127.0.0.1:${server.address().port}`;
     chrome = await openChrome();
     chrome.on(({ method, params }) => {
@@ -90,8 +128,15 @@ describe('the built app in a browser', () => {
       if (method !== 'Fetch.requestPaused') return;
       const { requestId, request } = params;
       if (request.url.startsWith(`${base}/api/interpret`)) {
-        const body = Buffer.from(JSON.stringify({ plan, missing: [], reasoning: 'test', language: 'en' })).toString('base64');
-        chrome.send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body });
+        const body = Buffer.from(JSON.stringify({ plan, missing: [], reasoning: 'test', language: 'en' })).toString(
+          'base64',
+        );
+        chrome.send('Fetch.fulfillRequest', {
+          requestId,
+          responseCode: 200,
+          responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+          body,
+        });
       } else if (request.url.startsWith(base)) {
         chrome.send('Fetch.continueRequest', { requestId });
       } else {
@@ -119,7 +164,9 @@ describe('the built app in a browser', () => {
     await chrome.until("!!document.querySelector('dialog[open] .low-data input')", 'the language picker');
     await accessibility('language picker');
     await click('.low-data input');
-    await chrome.run("[...document.querySelectorAll('.voice-option')].find(b => b.textContent.trim() === 'English').click()");
+    await chrome.run(
+      "[...document.querySelectorAll('.voice-option')].find(b => b.textContent.trim() === 'English').click()",
+    );
     await chrome.wait(500);
     assert.equal(await present('dialog[open]'), false);
     assert.deepEqual(externalRequests, []);
@@ -131,8 +178,10 @@ describe('the built app in a browser', () => {
     await visit({ language: null, lowData: false });
     await chrome.until("!!document.querySelector('dialog[open] .voice-option')");
     // Hold the voice download open so the dialog stays on screen.
-    await chrome.run("window.Worker = class { postMessage() {} terminate() { window.terminated = true; } }");
-    await chrome.run("[...document.querySelectorAll('.voice-option')].find(b => b.textContent.trim() === 'English').click()");
+    await chrome.run('window.Worker = class { postMessage() {} terminate() { window.terminated = true; } }');
+    await chrome.run(
+      "[...document.querySelectorAll('.voice-option')].find(b => b.textContent.trim() === 'English').click()",
+    );
     await chrome.until("!!document.querySelector('.download-dialog[open]')", 'the download dialog');
     await accessibility('download dialog');
     await click('.download-dialog .text-button');
@@ -148,7 +197,9 @@ describe('the built app in a browser', () => {
     await accessibility('request ready');
     await click('.request-actions button');
     await chrome.until("!!document.querySelector('.centre .call')", 'a call button');
-    const call = await chrome.run("(() => { const a = document.querySelector('.centre .call'); const box = a.getBoundingClientRect(); return { href: a.getAttribute('href'), name: a.textContent, height: box.height }; })()");
+    const call = await chrome.run(
+      "(() => { const a = document.querySelector('.centre .call'); const box = a.getBoundingClientRect(); return { href: a.getAttribute('href'), name: a.textContent, height: box.height }; })()",
+    );
     assert.equal(call.href, 'tel:1722752046');
     assert.match(call.name, /Call now 1722752046, Government Blood Centre/);
     assert.ok(call.height >= 56, `call button is ${call.height}px tall`);
@@ -205,7 +256,10 @@ describe('the built app in a browser', () => {
       await chrome.until("!!document.querySelector('.view-saved')", 'the saved results button');
       await accessibility('search screen with saved results');
       await click('.view-saved');
-      await chrome.until("!!document.querySelector('.stale-note') && !!document.querySelector('.centre .call')", 'saved results');
+      await chrome.until(
+        "!!document.querySelector('.stale-note') && !!document.querySelector('.centre .call')",
+        'saved results',
+      );
       await chrome.run("[...document.querySelectorAll('.results .text-button')].at(-1).click()");
       await chrome.until("!!document.querySelector('#page-title')");
       await chrome.until("document.activeElement?.id === 'dictation'", 'focus to return to the request field');
@@ -237,19 +291,26 @@ describe('the built app in a browser', () => {
   });
 
   test('every language fits a 320px wide phone without sideways scrolling', async () => {
-    await chrome.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+    await chrome.send('Emulation.setDeviceMetricsOverride', {
+      width: 320,
+      height: 640,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
     const overflow = () => chrome.run('document.documentElement.scrollWidth - document.documentElement.clientWidth');
     const wide = [];
     try {
       for (const { id } of voiceLanguages) {
         await visit({ language: id });
-        if (await overflow() > 0) wide.push(`${id}: search screen`);
+        if ((await overflow()) > 0) wide.push(`${id}: search screen`);
         await search();
-        if (await overflow() > 0) wide.push(`${id}: results`);
+        if ((await overflow()) > 0) wide.push(`${id}: results`);
       }
       await visit({ language: null });
       await chrome.until("!!document.querySelector('dialog[open]')");
-      const dialog = await chrome.run("(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth - d.clientWidth; })()");
+      const dialog = await chrome.run(
+        "(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth - d.clientWidth; })()",
+      );
       if (dialog > 0) wide.push('language picker');
     } finally {
       await chrome.send('Emulation.clearDeviceMetricsOverride');
@@ -265,9 +326,14 @@ describe('the built app in a browser', () => {
     await chrome.until('!!navigator.serviceWorker.controller', 'the service worker to take control');
     // Stop the server: whatever loads now comes from the device.
     server.closeAllConnections();
-    await new Promise(done => server.close(done));
+    await new Promise((done) => server.close(done));
     await visit({ keepStorage: true });
-    await chrome.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await chrome.send('Network.emulateNetworkConditions', {
+      offline: true,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    });
     await chrome.run("window.dispatchEvent(new Event('offline'))");
     await chrome.until("!!document.querySelector('.offline-note')", 'the offline notice');
     await accessibility('offline');

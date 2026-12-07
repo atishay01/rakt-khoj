@@ -4,7 +4,8 @@ import { createLog } from './log.mjs';
 try {
   process.loadEnvFile();
 } catch (error) {
-  if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT') console.warn('Could not load .env. Use environment variables instead.');
+  if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+    console.warn('Could not load .env. Use environment variables instead.');
 }
 const PORT = Number(process.env.PORT || 3000);
 const log = createLog();

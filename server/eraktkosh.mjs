@@ -28,16 +28,27 @@ export const sourceNames = ['stock-form', 'portal-stock', 'directory', 'camps'];
  * @returns {Source[]}
  */
 export function sourcesFor(plan) {
-  if (plan.task === 'stock') return [
-    {
-      name: 'stock-form', url: stockFormUrl(plan), ttl: minute, maxStale: 30 * minute, timeout: 5000, valid: isStockForm,
-      centres: (data, now) => normalizeStockForm(data, plan, now).centres,
-    },
-    {
-      name: 'portal-stock', url: `${PORTAL}/blood-availability?${sourceParams(plan)}`, ttl: minute, maxStale: 30 * minute, timeout: 5000,
-      valid: Array.isArray, centres: (data, now) => normalizeRows(data, plan, now),
-    },
-  ];
+  if (plan.task === 'stock')
+    return [
+      {
+        name: 'stock-form',
+        url: stockFormUrl(plan),
+        ttl: minute,
+        maxStale: 30 * minute,
+        timeout: 5000,
+        valid: isStockForm,
+        centres: (data, now) => normalizeStockForm(data, plan, now).centres,
+      },
+      {
+        name: 'portal-stock',
+        url: `${PORTAL}/blood-availability?${sourceParams(plan)}`,
+        ttl: minute,
+        maxStale: 30 * minute,
+        timeout: 5000,
+        valid: Array.isArray,
+        centres: (data, now) => normalizeRows(data, plan, now),
+      },
+    ];
 
   const { stateCode, districtCode } = locationCodes(plan);
   const params = new URLSearchParams({ stateCode });
@@ -50,13 +61,15 @@ export function sourcesFor(plan) {
   } else if (districtCode) {
     params.set('districtCode', districtCode);
   }
-  return [{
-    name: camps ? 'camps' : 'directory',
-    url: `${PORTAL}/${camps ? 'camps/details' : 'bloodbanks'}?${params}`,
-    ttl: camps ? 10 * minute : 60 * minute,
-    maxStale: (camps ? 6 : 24) * 60 * minute,
-    timeout: 15000,
-    valid: Array.isArray,
-    centres: data => normalizeDiscovery(data, plan),
-  }];
+  return [
+    {
+      name: camps ? 'camps' : 'directory',
+      url: `${PORTAL}/${camps ? 'camps/details' : 'bloodbanks'}?${params}`,
+      ttl: camps ? 10 * minute : 60 * minute,
+      maxStale: (camps ? 6 : 24) * 60 * minute,
+      timeout: 15000,
+      valid: Array.isArray,
+      centres: (data) => normalizeDiscovery(data, plan),
+    },
+  ];
 }

@@ -5,5 +5,7 @@
  * @param {(line: string) => void} [write]
  * @returns {Log}
  */
-export const createLog = (write = line => process.stdout.write(`${line}\n`)) =>
-  (level, event, fields = {}) => write(JSON.stringify({ time: new Date().toISOString(), level, event, ...fields }));
+export const createLog =
+  (write = (line) => process.stdout.write(`${line}\n`)) =>
+  (level, event, fields = {}) =>
+    write(JSON.stringify({ time: new Date().toISOString(), level, event, ...fields }));

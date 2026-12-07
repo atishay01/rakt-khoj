@@ -11,7 +11,10 @@ export { normalizeStockForm };
  */
 export async function searchPublicStock(plan, request = fetch) {
   const response = await request(stockFormUrl(plan), {
-    credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', cache: 'no-store',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    redirect: 'error',
+    cache: 'no-store',
     signal: AbortSignal.timeout(7500),
   });
   if (!response.ok) throw new Error('e-RaktKosh stock lookup failed.');

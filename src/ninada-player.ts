@@ -168,7 +168,12 @@ export function createVoicePlayer() {
     worker = null;
   }
 
-  async function savedClip(audio: AudioContext, url: string | false | undefined, cache: Cache | null | undefined, signal: AbortSignal) {
+  async function savedClip(
+    audio: AudioContext,
+    url: string | false | undefined,
+    cache: Cache | null | undefined,
+    signal: AbortSignal,
+  ) {
     if (!url) return null;
     try {
       const hit = await cache?.match(url).catch(() => null);
@@ -218,7 +223,9 @@ export function createVoicePlayer() {
       const cueURL = cue && text.endsWith(cue) && `/audio/prompts/v1/${language}/confirm.wav`;
       const cueStore = cueURL ? window.caches?.open(promptCache).catch(() => null) : undefined;
       const [ending] = await Promise.all([
-        cueURL ? Promise.resolve(cueStore).then((store) => savedClip(audio, cueURL, store, job.controller.signal)) : null,
+        cueURL
+          ? Promise.resolve(cueStore).then((store) => savedClip(audio, cueURL, store, job.controller.signal))
+          : null,
         warm(language),
       ]);
       if (playback !== job) return;

@@ -3,7 +3,12 @@ import test from 'node:test';
 import { createUpstream } from '../server/upstream.mjs';
 
 const source = (overrides = {}) => ({
-  name: 'directory', url: 'https://example.test/a', ttl: 1000, timeout: 1000, valid: Array.isArray, ...overrides,
+  name: 'directory',
+  url: 'https://example.test/a',
+  ttl: 1000,
+  timeout: 1000,
+  valid: Array.isArray,
+  ...overrides,
 });
 
 // Replies are used in order and the last one repeats.
@@ -17,7 +22,7 @@ function fake(...replies) {
   return request;
 }
 const ok = () => Response.json([1]);
-const status = code => new Response('', { status: code });
+const status = (code) => new Response('', { status: code });
 
 test('an answer is reused until it expires and keeps the time it was fetched', async () => {
   let clock = 100;
@@ -55,7 +60,10 @@ test('a network or server error is retried once, but a timeout or client error i
     assert.equal(request.calls, 2);
   }
   const timeout = Object.assign(new Error('timed out'), { name: 'TimeoutError' });
-  for (const [reply, reason] of [[timeout, 'timeout'], [status(404), 'http-404']]) {
+  for (const [reply, reason] of [
+    [timeout, 'timeout'],
+    [status(404), 'http-404'],
+  ]) {
     const request = fake(reply);
     await assert.rejects(createUpstream({ request, retryDelay: 0 }).get(source()), { reason, status: 502 });
     assert.equal(request.calls, 1);
@@ -77,8 +85,14 @@ test('repeated failures pause calls to that endpoint only, then one test call re
   let calls = 0;
   const events = [];
   const upstream = createUpstream({
-    now: () => clock, threshold: 2, cooldown: 5000, log: (level, event) => events.push(event),
-    request: async () => { calls++; return healthy ? ok() : status(404); },
+    now: () => clock,
+    threshold: 2,
+    cooldown: 5000,
+    log: (level, event) => events.push(event),
+    request: async () => {
+      calls++;
+      return healthy ? ok() : status(404);
+    },
   });
   await assert.rejects(upstream.get(source()), { reason: 'http-404' });
   assert.deepEqual(upstream.status(['directory', 'camps']), { directory: 'failing', camps: 'unknown' });
@@ -87,7 +101,9 @@ test('repeated failures pause calls to that endpoint only, then one test call re
   assert.equal(calls, 2);
   assert.equal(upstream.status(['directory']).directory, 'down');
 
-  await assert.rejects(upstream.get(source({ name: 'camps', url: 'https://example.test/camps' })), { reason: 'http-404' });
+  await assert.rejects(upstream.get(source({ name: 'camps', url: 'https://example.test/camps' })), {
+    reason: 'http-404',
+  });
   assert.equal(calls, 3);
 
   clock = 5000;

@@ -31,16 +31,24 @@ const components = {
   'Random Donor Platelets': 'रैंडम डोनर प्लेटलेट्स',
   'Platelet Rich Plasma': 'प्लेटलेट रिच प्लाज़्मा',
   'Platelet Concentrate': 'प्लेटलेट कॉन्सन्ट्रेट',
-  'Plasma': 'प्लाज़्मा',
+  Plasma: 'प्लाज़्मा',
   'Packed Red Blood Cells': 'पैक्ड रेड ब्लड सेल्स',
   'Leukoreduced Rbc': 'ल्यूकोरिड्यूस्ड आर बी सी',
   'Irradiated RBC': 'इरेडिएटेड आर बी सी',
   'Fresh Frozen Plasma': 'फ्रेश फ्रोज़न प्लाज़्मा',
-  'Cryoprecipitate': 'क्रायोप्रेसिपिटेट',
+  Cryoprecipitate: 'क्रायोप्रेसिपिटेट',
   'Cryo Poor Plasma': 'क्रायो पुअर प्लाज़्मा',
 };
 /** @type {Record<string, string>} */
-const places = { Chandigarh: 'चंडीगढ़', Delhi: 'दिल्ली', 'New Delhi': 'नई दिल्ली', Lucknow: 'लखनऊ', 'Uttar Pradesh': 'उत्तर प्रदेश', Nainital: 'नैनीताल', Uttarakhand: 'उत्तराखंड' };
+const places = {
+  Chandigarh: 'चंडीगढ़',
+  Delhi: 'दिल्ली',
+  'New Delhi': 'नई दिल्ली',
+  Lucknow: 'लखनऊ',
+  'Uttar Pradesh': 'उत्तर प्रदेश',
+  Nainital: 'नैनीताल',
+  Uttarakhand: 'उत्तराखंड',
+};
 /** @type {Record<string, string>} */
 const punjabiPlaces = { Nainital: 'ਨੈਨੀਤਾਲ', Uttarakhand: 'ਉੱਤਰਾਖੰਡ' };
 /** @type {Record<string, string>} */
@@ -63,13 +71,19 @@ const groupPronunciations = {
  * @param {Pick<Plan, 'district' | 'state'> | null | undefined} plan
  * @returns {string}
  */
-export const locationLabel = (plan, language = 'en') => [...new Set(/** @type {string[]} */ ([plan?.district, plan?.state].filter(Boolean)))]
-  .map(name => language === 'en' || keepsLatin(language) ? name : (language === 'pa' && punjabiPlaces[name]) || toScript(places[name] || name, language)).join(', ');
+export const locationLabel = (plan, language = 'en') =>
+  [...new Set(/** @type {string[]} */ ([plan?.district, plan?.state].filter(Boolean)))]
+    .map((name) =>
+      language === 'en' || keepsLatin(language)
+        ? name
+        : (language === 'pa' && punjabiPlaces[name]) || toScript(places[name] || name, language),
+    )
+    .join(', ');
 
 // Urdu, Kashmiri, Manipuri and Santali scripts cannot be produced from Devanagari by the
 // transliteration library, so names and terms stay as published in those languages.
 /** @param {string} language */
-const keepsLatin = language => {
+const keepsLatin = (language) => {
   const script = regional[language]?.script;
   return Boolean(script) && script !== 'devanagari' && !sanscript.schemes[/** @type {string} */ (script)];
 };
@@ -85,10 +99,22 @@ function toScript(text, language) {
 
 /** @type {Record<string, string>} */
 const nativeTerms = {
-  blood: 'ब्लड', centre: 'सेंटर', center: 'सेंटर', hospital: 'हॉस्पिटल',
-  medical: 'मेडिकल', college: 'कॉलेज', donation: 'डोनेशन', camp: 'कैंप',
-  government: 'गवर्नमेंट', rotary: 'रोटरी', red: 'रेड', cross: 'क्रॉस',
-  road: 'रोड', sector: 'सेक्टर', pgi: 'पी जी आई', aiims: 'एम्स',
+  blood: 'ब्लड',
+  centre: 'सेंटर',
+  center: 'सेंटर',
+  hospital: 'हॉस्पिटल',
+  medical: 'मेडिकल',
+  college: 'कॉलेज',
+  donation: 'डोनेशन',
+  camp: 'कैंप',
+  government: 'गवर्नमेंट',
+  rotary: 'रोटरी',
+  red: 'रेड',
+  cross: 'क्रॉस',
+  road: 'रोड',
+  sector: 'सेक्टर',
+  pgi: 'पी जी आई',
+  aiims: 'एम्स',
 };
 const hindiDigits = 'शून्य एक दो तीन चार पाँच छह सात आठ नौ'.split(' ');
 
@@ -101,10 +127,11 @@ export function normalizeVoiceText(text, language) {
   if (language === 'en') return text;
   const script = regional[language]?.script || 'devanagari';
   const digits = regional[language]?.digits || hindiDigits;
-  return text.replace(/[A-Za-z]+|[0-9]+/g, value => {
-    if (/^\d/.test(value)) return [...value].map(digit => digits[Number(digit)]).join(' ');
+  return text.replace(/[A-Za-z]+|[0-9]+/g, (value) => {
+    if (/^\d/.test(value)) return [...value].map((digit) => digits[Number(digit)]).join(' ');
     if (keepsLatin(language)) return value;
-    return nativeTerms[value.toLowerCase()] ? toScript(nativeTerms[value.toLowerCase()], language)
+    return nativeTerms[value.toLowerCase()]
+      ? toScript(nativeTerms[value.toLowerCase()], language)
       : sanscript.t(value.toLowerCase(), 'iast', script);
   });
 }
@@ -112,15 +139,22 @@ export function normalizeVoiceText(text, language) {
 /** @param {string} value A date such as 2026-12-07, in India. */
 export function formatDate(value, language = 'en') {
   return new Intl.DateTimeFormat(speechLocale(language), {
-    day: 'numeric', month: 'long', year: 'numeric', numberingSystem: 'latn', timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    numberingSystem: 'latn',
+    timeZone: 'Asia/Kolkata',
   }).format(new Date(value + 'T00:00:00+05:30'));
 }
 
 // A report or fetch time, always shown in India's time zone.
 /** @param {string} value */
-export const formatTime = (value, language = 'en') => new Intl.DateTimeFormat(speechLocale(language), {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
-}).format(new Date(value));
+export const formatTime = (value, language = 'en') =>
+  new Intl.DateTimeFormat(speechLocale(language), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Kolkata',
+  }).format(new Date(value));
 
 /** @param {Pick<Plan, 'startDate' | 'endDate'>} plan A camps plan with its dates. */
 export function dateRange(plan, language = 'en') {
@@ -156,7 +190,11 @@ function spokenGroup(value, language) {
 }
 
 /** @type {Record<Freshness, string>} */
-export const freshness = { recent: 'Reported within 24 hours', old: 'Older stock report', unknown: 'Unknown report time' };
+export const freshness = {
+  recent: 'Reported within 24 hours',
+  old: 'Older stock report',
+  unknown: 'Unknown report time',
+};
 
 /** @param {string} language */
 export function confirmationCue(language) {
@@ -178,10 +216,21 @@ export function readRequest(plan, missing, language = 'en') {
   if (locale) {
     if (missing.length) return locale.questions[missing[0]];
     const location = `${locale.location}, ${locationLabel(plan, language)}`;
-    const component = plan.component ? keepsLatin(language) ? plan.component : toScript(components[plan.component] || plan.component, language) : null;
-    const fields = plan.task === 'camps' ? [locale.camps, location, `${locale.date}, ${dateRange(plan, language)}`]
-      : plan.task === 'directory' ? [locale.directory, location]
-      : [`${spokenGroup(/** @type {string} */ (plan.group), language)} ${component}, ${locationLabel(plan, language)}`, plan.units && `${plan.units} ${locale.units}`, plan.governmentOnly && locale.government];
+    const component = plan.component
+      ? keepsLatin(language)
+        ? plan.component
+        : toScript(components[plan.component] || plan.component, language)
+      : null;
+    const fields =
+      plan.task === 'camps'
+        ? [locale.camps, location, `${locale.date}, ${dateRange(plan, language)}`]
+        : plan.task === 'directory'
+          ? [locale.directory, location]
+          : [
+              `${spokenGroup(/** @type {string} */ (plan.group), language)} ${component}, ${locationLabel(plan, language)}`,
+              plan.units && `${plan.units} ${locale.units}`,
+              plan.governmentOnly && locale.government,
+            ];
     return fields.filter(Boolean).join('. ') + '. ' + confirmationCue(language);
   }
   if (missing.length) return questions[language][missing[0]];
@@ -219,10 +268,11 @@ export function readResults(result, language = 'en') {
       /** @type {(string | null)[]} */
       const details = [centre.name];
       if (plan.task === 'camps') details.push(formatDate(centre.date, language), centre.time, centre.venue);
-      if (plan.task === 'stock') details.push(
-        centre.stock === null ? locale.unknown : `${locale.stock}, ${centre.stock} ${locale.units}`,
-        centre.freshness === 'recent' ? locale.recent : centre.freshness === 'old' ? locale.old : locale.unknown,
-      );
+      if (plan.task === 'stock')
+        details.push(
+          centre.stock === null ? locale.unknown : `${locale.stock}, ${centre.stock} ${locale.units}`,
+          centre.freshness === 'recent' ? locale.recent : centre.freshness === 'old' ? locale.old : locale.unknown,
+        );
       if (plan.task !== 'stock' && source === 'live' && centre.phone) {
         details.push(`${locale.phone}, ${centre.phone.replace(/\D/g, '').split('').join(' ')}`);
       }
@@ -233,19 +283,33 @@ export function readResults(result, language = 'en') {
   const listingType = plan.task === 'camps' ? 'camp' : 'centre';
   const hindi = language !== 'en';
   const summary = hindi
-    ? count ? `${count} ${plan.task === 'camps' ? 'रक्तदान शिविर' : 'ब्लड सेंटर'} मिले।` : 'इस खोज में कोई नतीजा नहीं मिला।'
-    : count ? `Found ${count} ${listingType} ${count === 1 ? 'listing' : 'listings'}.` : 'No listings were returned.';
-  const details = centres.slice(0, 3).map(centre => {
+    ? count
+      ? `${count} ${plan.task === 'camps' ? 'रक्तदान शिविर' : 'ब्लड सेंटर'} मिले।`
+      : 'इस खोज में कोई नतीजा नहीं मिला।'
+    : count
+      ? `Found ${count} ${listingType} ${count === 1 ? 'listing' : 'listings'}.`
+      : 'No listings were returned.';
+  const details = centres.slice(0, 3).map((centre) => {
     /** @type {(string | null)[]} */
     const parts = [centre.name];
     if (plan.task === 'camps') parts.push(formatDate(centre.date, language), centre.time, centre.venue);
     if (plan.task === 'stock') {
-      const stock = centre.stock === null
-        ? hindi ? 'स्टॉक की जानकारी नहीं है' : 'stock unknown'
-        : hindi ? `रिपोर्ट में ${centre.stock} यूनिट` : `${centre.stock} reported units`;
-      parts.push(stock, hindi
-        ? { recent: 'पिछले 24 घंटों की रिपोर्ट', old: 'पुरानी रिपोर्ट', unknown: 'रिपोर्ट का समय पता नहीं है' }[centre.freshness]
-        : freshness[centre.freshness]);
+      const stock =
+        centre.stock === null
+          ? hindi
+            ? 'स्टॉक की जानकारी नहीं है'
+            : 'stock unknown'
+          : hindi
+            ? `रिपोर्ट में ${centre.stock} यूनिट`
+            : `${centre.stock} reported units`;
+      parts.push(
+        stock,
+        hindi
+          ? { recent: 'पिछले 24 घंटों की रिपोर्ट', old: 'पुरानी रिपोर्ट', unknown: 'रिपोर्ट का समय पता नहीं है' }[
+              centre.freshness
+            ]
+          : freshness[centre.freshness],
+      );
     }
     if (plan.task !== 'stock' && source === 'live' && centre.phone) {
       const digits = centre.phone.replace(/\D/g, '').split('').join(' ');
@@ -253,9 +317,17 @@ export function readResults(result, language = 'en') {
     }
     return parts.filter(Boolean).join(', ') + (hindi ? '।' : '.');
   });
-  const note = source === 'demo' ? hindi ? 'यह काल्पनिक डेमो है।' : 'Fictional demo data.'
-    : plan.task === 'stock' ? hindi ? 'स्टॉक की पुष्टि ब्लड सेंटर से करें।' : 'Confirm stock with the blood centre.' : '';
-  const preview = count > 3 ? hindi ? 'पहले तीन नतीजे सुनिए।' : 'Here are the first three.' : '';
+  const note =
+    source === 'demo'
+      ? hindi
+        ? 'यह काल्पनिक डेमो है।'
+        : 'Fictional demo data.'
+      : plan.task === 'stock'
+        ? hindi
+          ? 'स्टॉक की पुष्टि ब्लड सेंटर से करें।'
+          : 'Confirm stock with the blood centre.'
+        : '';
+  const preview = count > 3 ? (hindi ? 'पहले तीन नतीजे सुनिए।' : 'Here are the first three.') : '';
   return [note, summary, preview, ...details].filter(Boolean).join(' ');
 }
 import sanscript from '@indic-transliteration/sanscript';
@@ -265,7 +337,10 @@ export { speechLocale };
 /** @param {string} language */
 export function retryReply(language) {
   language = interfaceLanguage(language);
-  return regional[language]?.error || (language === 'en'
-    ? 'Your request could not be completed. Please try again.'
-    : 'अभी जवाब नहीं मिला इसलिए कृपया फिर से कोशिश करें।');
+  return (
+    regional[language]?.error ||
+    (language === 'en'
+      ? 'Your request could not be completed. Please try again.'
+      : 'अभी जवाब नहीं मिला इसलिए कृपया फिर से कोशिश करें।')
+  );
 }
