@@ -69,7 +69,7 @@ Phases, each merged into `main` of atishay01/rakt-khoj by PR:
 2. Reliability: server-first stock search with browser fallback, cache, retry, circuit breaker, daily canary, JSON logs (PRs #2, #4).
 3. Real users: installable offline app, saved results, low-data mode, call and directions buttons, accessibility tests, `npm run eval` (PR #3).
 4. Split `main.jsx` into components and hooks, TypeScript, ESLint, Prettier, GitHub Actions v7 (PR #6). Render region fix: PR #5.
-5. Admin area, Google sign-in, audit log, public API (branch `atishay/phase-5`, pushed to `mine`, no PR and not merged as of 7 December 2026).
+5. Admin area, Google sign-in, audit log, public API, and the admin settings in Docker Compose (PR #9, merged 15 December 2026). The code is deployed; the admin area is still switched off (see below).
 
 Phase 5 decisions the owner made (December 2026):
 
@@ -78,37 +78,36 @@ Phase 5 decisions the owner made (December 2026):
 - Public API: structured search only (stock, centres, camps, catalogue). It must never call Groq.
 - WhatsApp: skipped for now. If picked up later, it needs a Meta Cloud API account.
 - The audit log and API usage never hold dictation, search filters, visitor addresses, patient details or key secrets; keys are stored as SHA-256 hashes and only accepted in headers.
-- Going live needs the owner to create the Turso database and Google OAuth client and set the six variables in the Render dashboard (README: Admin area). Until then `/admin/` shows the setup steps.
+- Switching the admin area on needs a Turso database, a Google OAuth client and six variables in the Render dashboard (README: Admin area). Until then `/admin/` shows the setup steps.
 
-### Next session: put Phase 5 live (start here)
+### Admin area: not switched on yet
 
-State on 7 December 2026: all Phase 5 code is committed on branch `atishay/phase-5` and pushed to `mine`, with no PR yet. `npm run check` (59 tests) and `npm run test:browser` (11 tests) pass, and the Docker image builds. Work on that branch (`git switch atishay/phase-5`, `git pull`).
+State on 15 December 2026: PR #9 is in `main` and live. Checked on the live site: visitor search works, and the admin and public API routes answer 401 without a sign-in or key. No Turso database or Google OAuth client exists yet, so sign-in and storage have **only ever run against fakes in tests**. The owner does not want to complicate things, so this is optional: pick it up only if they ask.
 
-The owner will bring these inputs (they asked to supply them in the next session, not before):
+If they do, they need:
 
 1. A Turso database (US region, near Render's Oregon): its `libsql://…` URL and an auth token.
-2. A Google OAuth client (type Web application): client ID and client secret. Its authorised redirect URIs must include `https://rakt-khoj-1.onrender.com/api/auth/callback` and, for local testing, `http://localhost:5173/api/auth/callback`.
+2. A Google OAuth client (type Web application) with these authorised redirect URIs: `https://rakt-khoj-1.onrender.com/api/auth/callback` and, for local testing, `http://localhost:5173/api/auth/callback`.
 3. The admin Google address(es) for `ADMIN_EMAILS`.
 
-If the owner has not created them yet, walk them through it in simple steps (README: Admin area).
-
-Then, in order:
+Then:
 
 1. Put the values in the local `.env` only (git-ignored): `DATABASE_URL`, `DATABASE_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAILS`, and `PUBLIC_URL=http://localhost:5173`. Never write the token or secret into CLAUDE.md, memory, commits, logs, URLs or chat summaries.
-2. `npm run dev`, open `http://localhost:5173/admin/`, sign in with Google, create a key, call `/api/v1/stock` with it, revoke it, and check the audit log. This is the **first test against real Turso and real Google**: until now both were faked in tests, so fix anything that differs (Turso's HTTP API: https://docs.turso.tech/sdk/http/reference). Vite listens on 127.0.0.1; if `localhost` does not load, use `127.0.0.1:5173` for both `PUBLIC_URL` and the Google redirect URI.
-3. Run `npm run check`, `npm run build` and `npm run test:browser`. Ask the owner before committing; suggested split: (a) storage, sign-in, audit log and admin page, (b) public API. Push to `mine`, open a PR to `main`, merge only when asked.
-4. After merge, the owner sets the six variables in the Render dashboard of rakt-khoj-1 (`PUBLIC_URL=https://rakt-khoj-1.onrender.com`). Verify live: sign-in, create a key, an API call, and that keys survive a restart or redeploy (proves Turso, not memory, is in use: the admin page shows Storage).
-5. Update this section and the phase list once Phase 5 is live.
+2. `npm run dev`, open `http://localhost:5173/admin/`, sign in with Google, create a key, call `/api/v1/stock` with it, revoke it, and check the audit log. Fix anything that differs from the fakes (Turso's HTTP API: https://docs.turso.tech/sdk/http/reference). Vite listens on 127.0.0.1; if `localhost` does not load, use `127.0.0.1:5173` for both `PUBLIC_URL` and the Google redirect URI.
+3. Set the six variables on rakt-khoj-1 in Render (`PUBLIC_URL=https://rakt-khoj-1.onrender.com`). Verify live: sign-in, create a key, an API call, and that keys survive a restart or redeploy (proves Turso, not memory, is in use: the admin page shows Storage).
+
+Under Docker Compose the site is on port 3000, so `PUBLIC_URL` and the redirect URI use `http://localhost:3000`.
 
 ### Deployment
 
-- Live: https://rakt-khoj-1.onrender.com, a manually created free Render service in Oregon with `GROQ_API_KEY` set. It auto-deploys from `main`. Phase 4 was confirmed live there.
+- Live: https://rakt-khoj-1.onrender.com, a manually created free Render service in Oregon with `GROQ_API_KEY` set. It auto-deploys from `main`. Phase 5 was confirmed live there.
 - e-RaktKosh answers Render's US region and GitHub Actions, but not Render Singapore. The first Blueprint service (rakt-khoj-mzry, Singapore) is suspended. `rakt-khoj.onrender.com` belongs to someone else.
 - The canary runs on GitHub's servers, so it does not prove the deployed site can reach e-RaktKosh.
 - The free Groq key allows about 8,000 tokens a minute at about 1,300 per request: roughly 6 interpretations a minute across all visitors.
 
 ### Known gaps
 
+- A live Chandigarh stock search (14 December 2026) also listed a college in Shahdol, Madhya Pradesh. Why, and whether results outside the district should be labelled, has not been looked into.
 - No error reporting (Sentry would add a server dependency). Groq has no circuit breaker.
 - Results cannot be sorted by distance: e-RaktKosh supplies no coordinates.
 - Install, offline use and real speech recognisers have not been tried on a real phone; tests use a fake recogniser.
