@@ -108,3 +108,7 @@ Conversation state lives in the current browser page. The app keeps no transcrip
 - `GET /api/health` shows each endpoint as `ok`, `failing`, `down` or `unknown` (not asked since startup). `ok` stays `true` while e-RaktKosh is down, so the host does not restart a working app.
 - `npm run canary` checks all four endpoints against Chandigarh listings. A [scheduled workflow](.github/workflows/canary.yml) runs it daily.
 - Logs are one JSON object per line. They record routes, status codes, timings and source failures, never dictation, search filters, visitor addresses, admin addresses or keys.
+
+## Licence
+
+Rakt Khoj is released under the [MIT licence](LICENSE). Third-party code and assets keep their own licences, including the Ninada voice weights (CC BY 4.0, see above) and the bundled Noto fonts.
