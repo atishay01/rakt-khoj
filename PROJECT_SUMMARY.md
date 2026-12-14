@@ -49,7 +49,7 @@ It is an independent project, not affiliated with e-RaktKosh. It only looks info
 - The free Groq key allows about 6 requests a minute across all visitors.
 - The last full sentence evaluation had 3 known misses.
 - No licence is merged yet. An MIT licence is proposed in its own pull request, pending confirmation from the original prototype author.
-- A Chandigarh search also listed a college in Madhya Pradesh. The cause has not been looked into.
+- e-RaktKosh sometimes mislabels centres. A Chandigarh search returned a record named after Shahdol (Madhya Pradesh) at a Chandigarh address. The app now warns when a centre's name mentions a different district, but it cannot correct the source data.
 
 ## Credit
 
