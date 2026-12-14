@@ -116,3 +116,34 @@ test('a spoken blood group O is not read as the word "and" in Bengali, Assamese 
   assert.equal(normalizeDictation('রক্ত ও প্লাজমা'), 'রক্ত ও প্লাজমা');
   assert.equal(normalizeDictation('যাও পজিটিভ'), 'যাও পজিটিভ');
 });
+
+test('a centre named after another district is warned about, but kept in the list', () => {
+  // Rows as e-RaktKosh returned them for a live Chandigarh search.
+  const plan = validatePlan({
+    state: 'Chandigarh',
+    district: 'Chandigarh',
+    group: 'O+Ve',
+    component: 'Packed Red Blood Cells',
+    units: 1,
+  });
+  const row = (hospitalname, hospitaladd) => ({
+    hospitalname,
+    hospitaladd,
+    entrydate: '2026-12-14 09:00:00',
+    components: { [plan.component]: { available_WithQty: 'O+Ve : 55' } },
+  });
+  const warned = (rows) => normalizeRows(rows, plan, Date.parse('2026-12-14T10:00:00+05:30'));
+  const [mislabelled] = warned([row('Medical College B M G Medical College Shahdol', 'PGIMER, Sector 12, Chandigarh')]);
+  assert.equal(mislabelled.stock, 55);
+  assert.match(mislabelled.warnings.join(' '), /mentions Shahdol.*under Chandigarh/);
+
+  for (const ordinary of [
+    row('Blood Centre, Government Medical College And Hospital', 'Sector-32, Chandigarh'),
+    row('Rotary And Blood Bank Society Resource Centre', 'Plot 4, Sector 37A, Chandigarh'),
+    // The same place in the name and the address is fine, and bare directions are not places.
+    row('Civil Hospital Shahdol', 'Main Road, Shahdol, Madhya Pradesh'),
+    row('North Zone Blood Centre', 'Sector 9, Chandigarh'),
+  ]) {
+    assert.deepEqual(warned([ordinary])[0].warnings, [], ordinary.hospitalname);
+  }
+});

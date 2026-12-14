@@ -284,6 +284,28 @@ function quantities(text) {
   }
   return result;
 }
+// A centre whose name mentions a different district from the one searched, while its address does not, is probably
+// mislabelled in e-RaktKosh (a live Chandigarh search listed "... Medical College Shahdol" at a Chandigarh address).
+// Only single-word district names of five or more letters count, and bare directions are left out, so the
+// warning stays rare. It only warns: the listing is still shown.
+const directions = new Set(['central', 'north', 'south', 'east', 'west', 'rural', 'urban']);
+const placeNames = [
+  ...new Set(catalog.states.flatMap((state) => state.districts.map((district) => district.districtName.trim()))),
+]
+  .filter((name) => /^[A-Za-z]{5,}$/.test(name) && !directions.has(clean(name)))
+  .map((name) => ({ name, pattern: new RegExp(`\\b${name}\\b`, 'i') }));
+/**
+ * @param {string} name A centre's name.
+ * @param {string} address Its address.
+ * @param {Plan} p The search.
+ * @returns {string | undefined} A district named in `name` that is neither searched for nor in the address.
+ */
+const otherPlace = (name, address, p) =>
+  placeNames.find(
+    ({ name: place, pattern }) =>
+      pattern.test(name) && !pattern.test(address) && ![p.district, p.state].some((x) => clean(x) === clean(place)),
+  )?.name;
+
 /**
  * @param {unknown} rows e-RaktKosh's stock answer.
  * @param {Plan} p A complete stock plan.
@@ -302,6 +324,12 @@ export function normalizeRows(rows, p, now = Date.now()) {
       const name = String(row.hospitalname || 'Unnamed blood centre');
       const suspicious = /\b(demo\w*|test)\b/i.test(name);
       if (suspicious) warnings.push('Source marks this as a demo or test listing.');
+      const address = String(row.hospitaladd || 'Address not supplied');
+      const elsewhere = suspicious ? undefined : otherPlace(name, address, p);
+      if (elsewhere)
+        warnings.push(
+          `The name mentions ${elsewhere}, but the listing is under ${p.district}. Call to confirm the location.`,
+        );
       if (raw != null && raw < 0) warnings.push('Source contains an invalid stock value.');
       const stock = Number.isInteger(raw) && raw >= 0 && !suspicious ? raw : null;
       const rawDate = String(row.entrydate || '');
@@ -320,7 +348,7 @@ export function normalizeRows(rows, p, now = Date.now()) {
       return {
         id: String(row.hospitalCode || index),
         name,
-        address: String(row.hospitaladd || 'Address not supplied'),
+        address,
         category: row.hospitalType || 'Not supplied',
         phone,
         stock,
