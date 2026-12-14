@@ -6,3 +6,20 @@ services:
     # Not Singapore: a service there could not reach e-RaktKosh.
     region: oregon
     healthCheckPath: /api/health
+    # Secrets are set in the Render dashboard; sync: false keeps their values out of this file.
+    # The admin area and public API stay off until the last six are set (README: Admin area).
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_TOKEN
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: PUBLIC_URL
+        sync: false

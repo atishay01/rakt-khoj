@@ -1,0 +1,191 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Rakt Khoj API",
+    "version": "1.0.0",
+    "description": "Reported blood stock, blood centre contacts and donation camps in India, read from the public e-RaktKosh portal. Unofficial: not affiliated with e-RaktKosh. Stock is as reported by blood centres and can be out of date, so call the centre before travelling. Ask the site's admin for an API key. Each key has a daily limit (resets at 00:00 UTC) and a limit of 60 calls a minute. Results are cached for a minute (stock) up to an hour (centres)."
+  },
+  "servers": [{ "url": "/" }],
+  "security": [{ "bearer": [] }],
+  "paths": {
+    "/api/v1/stock": {
+      "get": {
+        "summary": "Reported stock of one blood group and component in a district",
+        "parameters": [
+          { "$ref": "#/components/parameters/state" },
+          { "$ref": "#/components/parameters/district" },
+          {
+            "name": "group",
+            "in": "query",
+            "required": true,
+            "description": "A+, A-, B+, B-, AB+, AB-, O+, O- or the rare Oh+ and Oh-. Write + as %2B, or use the forms Apos and Aneg.",
+            "schema": { "type": "string" },
+            "example": "O%2B"
+          },
+          {
+            "name": "component",
+            "in": "query",
+            "required": true,
+            "description": "A component name from /api/v1/catalog, any case.",
+            "schema": { "type": "string" },
+            "example": "Packed Red Blood Cells"
+          },
+          {
+            "name": "units",
+            "in": "query",
+            "description": "Units needed, 1 to 100. Sets meetsQuantity on each centre.",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100 }
+          },
+          {
+            "name": "governmentOnly",
+            "in": "query",
+            "description": "Only government blood centres.",
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/results" },
+          "400": { "$ref": "#/components/responses/error" },
+          "401": { "$ref": "#/components/responses/error" },
+          "429": { "$ref": "#/components/responses/limited" },
+          "502": { "$ref": "#/components/responses/error" }
+        }
+      }
+    },
+    "/api/v1/centres": {
+      "get": {
+        "summary": "Blood centre contacts in a state, or in one district",
+        "parameters": [
+          { "$ref": "#/components/parameters/state" },
+          { "$ref": "#/components/parameters/optionalDistrict" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/results" },
+          "400": { "$ref": "#/components/responses/error" },
+          "401": { "$ref": "#/components/responses/error" },
+          "429": { "$ref": "#/components/responses/limited" },
+          "502": { "$ref": "#/components/responses/error" }
+        }
+      }
+    },
+    "/api/v1/camps": {
+      "get": {
+        "summary": "Blood donation camps in a state or district between two dates",
+        "parameters": [
+          { "$ref": "#/components/parameters/state" },
+          { "$ref": "#/components/parameters/optionalDistrict" },
+          {
+            "name": "startDate",
+            "in": "query",
+            "description": "YYYY-MM-DD. Without dates, the coming week. A range is at most 31 days.",
+            "schema": { "type": "string", "format": "date" }
+          },
+          { "name": "endDate", "in": "query", "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/results" },
+          "400": { "$ref": "#/components/responses/error" },
+          "401": { "$ref": "#/components/responses/error" },
+          "429": { "$ref": "#/components/responses/limited" },
+          "502": { "$ref": "#/components/responses/error" }
+        }
+      }
+    },
+    "/api/v1/catalog": {
+      "get": {
+        "summary": "The states, districts, blood groups and components the other endpoints accept",
+        "responses": {
+          "200": { "description": "The catalogue", "content": { "application/json": {} } },
+          "401": { "$ref": "#/components/responses/error" },
+          "429": { "$ref": "#/components/responses/limited" }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "summary": "This description. Needs no key.",
+        "security": [],
+        "responses": { "200": { "description": "OpenAPI 3.1", "content": { "application/json": {} } } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Authorization: Bearer rk_… (or the header X-API-Key). Never put the key in a URL."
+      }
+    },
+    "parameters": {
+      "state": {
+        "name": "state",
+        "in": "query",
+        "required": true,
+        "description": "A state or union territory name from /api/v1/catalog, any case.",
+        "schema": { "type": "string" },
+        "example": "Chandigarh"
+      },
+      "district": {
+        "name": "district",
+        "in": "query",
+        "required": true,
+        "description": "A district of that state, from /api/v1/catalog.",
+        "schema": { "type": "string" },
+        "example": "Chandigarh"
+      },
+      "optionalDistrict": {
+        "name": "district",
+        "in": "query",
+        "description": "A district of that state, from /api/v1/catalog.",
+        "schema": { "type": "string" }
+      }
+    },
+    "responses": {
+      "results": {
+        "description": "The listings, with where and when they came from",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["data", "meta"],
+              "properties": {
+                "data": { "type": "array", "items": { "type": "object" } },
+                "meta": {
+                  "type": "object",
+                  "properties": {
+                    "query": { "type": "object", "description": "The filters as understood." },
+                    "source": { "const": "e-RaktKosh" },
+                    "fetchedAt": { "type": "string", "format": "date-time" },
+                    "stale": {
+                      "type": "boolean",
+                      "description": "True when e-RaktKosh is not answering and this is an older answer. Tell your users it may be out of date."
+                    },
+                    "notice": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "description": "What went wrong, in words",
+        "content": {
+          "application/json": {
+            "schema": { "type": "object", "properties": { "error": { "type": "string" } } }
+          }
+        }
+      },
+      "limited": {
+        "description": "Over the key's minute or daily limit. Retry-After says how many seconds to wait.",
+        "headers": { "Retry-After": { "schema": { "type": "integer" } } },
+        "content": {
+          "application/json": {
+            "schema": { "type": "object", "properties": { "error": { "type": "string" } } }
+          }
+        }
+      }
+    }
+  }
+}

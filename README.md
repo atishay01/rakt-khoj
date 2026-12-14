@@ -29,6 +29,29 @@ To enable live dictation interpretation, set `GROQ_API_KEY` in the Render servic
 
 Requests are limited to 40 per minute for each visitor. Behind a proxy or load balancer, set `TRUST_PROXY_HOPS` to the number of proxies in front of the app, for example `1` for one load balancer. The app then reads the visitor's address from `X-Forwarded-For`. Leave it unset when the app is reached directly, otherwise a caller could forge the header to avoid the limit. If it is wrong, every visitor shares one limit.
 
+## Admin area
+
+`/admin/` is a private page for the site's owners. Admins sign in with Google, issue and revoke API keys, see how often each key is used and read an audit log of every sign-in and key change. Visitors never need an account to search. The audit log names the admin and the key involved; it never holds dictation, search filters, visitor addresses or patient details, and API keys are stored only as hashes.
+
+To turn it on, set these in `.env` or the Render service's environment settings, then restart:
+
+1. **Storage.** Render's free plan loses its files on every restart, so the data lives in [Turso](https://turso.tech) (hosted SQLite with a free plan). Create a database in a US region near Oregon, then set `DATABASE_URL` to its `libsql://…` address and `DATABASE_TOKEN` to a token made with `turso db tokens create <name>`. For local development, `DATABASE_URL=file:data/rakt-khoj.db` uses a file instead. Without `DATABASE_URL`, everything is kept in memory and lost on restart; the admin page warns about this. Tables are created on first use. Sessions expire after 12 hours, API call counts are kept for 90 days and audit entries for a year.
+2. **Google sign-in.** In [Google Cloud](https://console.cloud.google.com/apis/credentials), create an OAuth client ID of type *Web application*. Add `<your site>/api/auth/callback` as an authorised redirect URI, for example `https://rakt-khoj-1.onrender.com/api/auth/callback` (and `http://localhost:5173/api/auth/callback` for `npm run dev`). Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The consent screen only needs the `email` scope.
+3. **Who gets in.** Set `ADMIN_EMAILS` to the Google addresses allowed in, separated by commas, and `PUBLIC_URL` to the site's own address with no trailing slash, exactly as visitors open it. Removing an address ends that admin's sessions.
+
+## Public API
+
+Other apps can read the same listings with a key from the admin area. The API takes structured filters only, so it never spends the Groq quota. It is described in OpenAPI 3.1 at `/api/v1/openapi.json`.
+
+```sh
+curl -H "Authorization: Bearer $RAKT_KHOJ_KEY"   "https://rakt-khoj-1.onrender.com/api/v1/stock?state=Chandigarh&district=Chandigarh&group=O%2B&component=Packed%20Red%20Blood%20Cells"
+```
+
+- `GET /api/v1/stock` (state, district, group, component, optional units and governmentOnly), `/api/v1/centres` (state, optional district), `/api/v1/camps` (state, optional district, startDate and endDate) and `/api/v1/catalog`, which lists the accepted states, districts, groups and components.
+- Answers are `{ data, meta }`. `meta.stale` is `true` when e-RaktKosh is not answering and an older answer was used; apps must show that it may be out of date. `meta.notice` repeats that the data is unofficial and should be confirmed with the centre.
+- Each key has a daily limit chosen by the admin (default 1,000 calls, reset at 00:00 UTC) and 60 calls a minute. Over a limit the answer is `429` with `Retry-After`.
+- Send the key in the `Authorization` or `X-API-Key` header, never in a URL. Any website may call the API (CORS is open), but a key in public web page code can be copied, so keep it on a server.
+
 ## Try the prototype
 
 1. Open **Try a demo** and choose **Try blood stock**. The example omits the component, so the app asks what the doctor's request says and keeps Search disabled.
@@ -75,7 +98,7 @@ The wording added for these features has **not been reviewed by native speakers 
 - Live results carry their source and report timestamps. Invalid quantities and test listings have unknown stock. Confirm stock and collection requirements with the centre and hospital team. The app provides lookup only.
 - If e-RaktKosh or Groq is unavailable, the app shows an error. You can open the official portal or choose **Try a demo** for fictional results.
 
-Conversation state lives in the current browser page. The app keeps no transcript and no database. The browser keeps the language and low-data choices, and the last live results (public listings and the search filters, including blood group) for up to 24 hours; **Delete saved results** removes them. The Groq API receives the submitted transcript and structured search context for interpretation.
+Conversation state lives in the current browser page. The app keeps no transcript, and its database holds only what the admin area needs: admin sessions, hashed API keys, daily API call counts and the audit log. The browser keeps the language and low-data choices, and the last live results (public listings and the search filters, including blood group) for up to 24 hours; **Delete saved results** removes them. The Groq API receives the submitted transcript and structured search context for interpretation.
 
 ## Reliability and monitoring
 
@@ -84,4 +107,4 @@ Conversation state lives in the current browser page. The app keeps no transcrip
 - A network or server error from e-RaktKosh or Groq is retried once. After three failed calls in a row, the server stops calling that e-RaktKosh endpoint for 30 seconds and answers immediately instead.
 - `GET /api/health` shows each endpoint as `ok`, `failing`, `down` or `unknown` (not asked since startup). `ok` stays `true` while e-RaktKosh is down, so the host does not restart a working app.
 - `npm run canary` checks all four endpoints against Chandigarh listings. A [scheduled workflow](.github/workflows/canary.yml) runs it daily.
-- Logs are one JSON object per line. They record routes, status codes, timings and source failures, never dictation, search filters, visitor addresses or keys.
+- Logs are one JSON object per line. They record routes, status codes, timings and source failures, never dictation, search filters, visitor addresses, admin addresses or keys.

@@ -97,3 +97,44 @@ export type VoiceProgress = { stage: 'download'; loaded?: number; total?: number
 
 export type UiKey = keyof typeof english;
 export type Translate = (key: UiKey, values?: Record<string, string | number>) => string;
+
+// The admin area (/admin/) and its API.
+export type AuditAction = 'signed_in' | 'sign_in_refused' | 'signed_out' | 'key_created' | 'key_revoked';
+
+export interface AuditEntry {
+  id: number;
+  at: string;
+  // The admin's email, or null when nobody was signed in.
+  actor: string | null;
+  action: AuditAction;
+  target: string | null;
+}
+
+export interface ApiKey {
+  id: number;
+  name: string;
+  // The first characters of the key, enough to recognise it. The key itself is shown only once.
+  prefix: string;
+  dailyLimit: number;
+  createdBy: string;
+  createdAt: string;
+  revokedAt: string | null;
+  usedToday: number;
+  // The last UTC day the key was used, as YYYY-MM-DD.
+  lastUsed: string | null;
+}
+
+export interface UsageDay {
+  keyId: number;
+  day: string;
+  count: number;
+}
+
+export type Storage = 'turso' | 'file' | 'memory';
+
+export interface AdminSession {
+  // Whether Google sign-in and the admin list are set up on the server.
+  signInReady: boolean;
+  email: string | null;
+  storage: Storage;
+}

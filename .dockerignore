@@ -4,3 +4,5 @@ dist
 .env.*
 !.env.example
 .git
+# Local SQLite database (DATABASE_URL=file:data/…)
+data/

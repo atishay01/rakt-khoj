@@ -7,6 +7,13 @@ services:
       PORT: '3000'
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      # Admin area and public API (README: Admin area). Empty values leave them switched off.
+      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_TOKEN: ${DATABASE_TOKEN:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
     init: true
     healthcheck:
       test:
