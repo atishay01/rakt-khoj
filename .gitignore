@@ -5,3 +5,6 @@ dist/
 !.env.example
 # Local SQLite database (DATABASE_URL=file:data/…)
 data/
+
+# Local notes for the coding assistant
+CLAUDE.md
